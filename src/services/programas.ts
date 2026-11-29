@@ -1,4 +1,6 @@
 import pb from '@/lib/pocketbase/client'
+import { ClientResponseError } from 'pocketbase'
+import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import type {
   ProgramaAcompanhamentoRecord,
   ProgramaMetaRecord,
@@ -140,6 +142,26 @@ export async function getSemanasByPrograma(programaId: string) {
   })
 }
 
+const MAX_TENTATIVAS_UPSERT_SEMANA = 3
+const PAUSA_BASE_RETRY_MS = 250
+
+/** Pausa com backoff simples entre tentativas de upsert (evita colisão de unicidade). */
+function pausa(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * UPSERT de uma semana da periodização.
+ *
+ * Existe índice UNIQUE em (programa_id, indice) em programa_semana, então:
+ * 1. tenta localizar a semana existente e atualizá-la;
+ * 2. só cria quando a busca confirma que NÃO existe (404 do PocketBase);
+ * 3. se o CREATE colidir com a unicidade (outra aba/importação criou nesse meio-
+ *    tempo, ou a busca falhou por erro transitório), busca de novo e atualiza;
+ * 4. erros de rede/servidor na busca NÃO caem mais no CREATE às cegas — eram
+ *    eles que produziam o erro "ÍNDICE DA SEMANA: VALUE MUST BE UNIQUE;
+ *    VÍNCULO COM PROGRAMA: VALUE MUST BE UNIQUE" na importação da ferramenta.
+ */
 export async function saveSemanaPeriodo(data: {
   programa_id: string
   indice: number
@@ -151,17 +173,53 @@ export async function saveSemanaPeriodo(data: {
   horas_treino?: number
   cumprida?: boolean
 }) {
-  // Verifica se já existe a semana para atualizar ou criar
-  try {
-    const existing = await pb
-      .collection('programa_semana')
-      .getFirstListItem<ProgramaSemanaRecord>(
-        `programa_id = "${data.programa_id}" && indice = ${data.indice}`,
-      )
-    return await pb.collection('programa_semana').update<ProgramaSemanaRecord>(existing.id, data)
-  } catch (_) {
-    return await pb.collection('programa_semana').create<ProgramaSemanaRecord>(data)
+  const filtro = `programa_id = "${data.programa_id}" && indice = ${data.indice}`
+  let ultimoErro: unknown = null
+
+  for (let tentativa = 0; tentativa < MAX_TENTATIVAS_UPSERT_SEMANA; tentativa++) {
+    // 1) Localiza a semana existente — só CREATE quando a busca confirma ausência (404).
+    let existente: ProgramaSemanaRecord | null = null
+    try {
+      existente = await pb
+        .collection('programa_semana')
+        .getFirstListItem<ProgramaSemanaRecord>(filtro)
+    } catch (err) {
+      const naoAchou = err instanceof ClientResponseError && err.status === 404
+      if (!naoAchou) {
+        // Erro de rede/servidor: não sabemos se existe — tentar de novo (e, por
+        // último, deixar o CREATE com tratamento de colisão resolver).
+        ultimoErro = err
+        if (tentativa < MAX_TENTATIVAS_UPSERT_SEMANA - 1) {
+          await pausa(PAUSA_BASE_RETRY_MS * (tentativa + 1))
+          continue
+        }
+        throw ultimoErro
+      }
+    }
+
+    // 2) Achou → atualiza. Não achou (404) → cria.
+    if (existente) {
+      return await pb.collection('programa_semana').update<ProgramaSemanaRecord>(existente.id, data)
+    }
+
+    try {
+      return await pb.collection('programa_semana').create<ProgramaSemanaRecord>(data)
+    } catch (err) {
+      // 3) Colisão de unicidade: outra gravação criou a mesma semana entre a
+      //    busca e o create — recarrega e atualiza em vez de estourar o erro.
+      const colidiuUnicidade =
+        err instanceof ClientResponseError &&
+        err.status === 400 &&
+        Object.keys(extractFieldErrors(err)).length > 0
+      if (colidiuUnicidade && tentativa < MAX_TENTATIVAS_UPSERT_SEMANA - 1) {
+        await pausa(PAUSA_BASE_RETRY_MS * (tentativa + 1))
+        continue
+      }
+      throw err
+    }
   }
+
+  throw ultimoErro ?? new Error('Não foi possível salvar a semana da periodização.')
 }
 
 // Semana pelo índice (usada pela aba de Periodização)

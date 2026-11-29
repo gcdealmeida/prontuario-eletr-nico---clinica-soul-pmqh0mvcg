@@ -402,8 +402,11 @@ export const Programas: React.FC = () => {
             >
               Cancelar
             </Button>
-            <Button onClick={handleConfirmarPacienteImport} disabled={criando || !novoPacienteId}>
-              {criando ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null}
+            <Button
+              onClick={handleConfirmarPacienteImport}
+              disabled={criando || importando || !novoPacienteId}
+            >
+              {criando || importando ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null}
               Salvar programa
             </Button>
           </DialogFooter>

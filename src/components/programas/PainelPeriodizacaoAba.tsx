@@ -19,6 +19,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { ProgramaSemanaRecord, UnidadeDuracaoPrograma } from '@/types/database'
 import { saveSemanaPeriodo } from '@/services/programas'
+import { useToast } from '@/hooks/use-toast'
+import { mensagemErroEtapa } from '@/pages/Programas'
 
 interface PainelPeriodizacaoAbaProps {
   programaId: string
@@ -45,6 +47,7 @@ export const PainelPeriodizacaoAba: React.FC<PainelPeriodizacaoAbaProps> = ({
   semanas,
   onSemanasChange,
 }) => {
+  const { toast } = useToast()
   const singular = unidadeDuracao === 'dias' ? 'Dia' : unidadeDuracao === 'meses' ? 'Mês' : 'Semana'
 
   const [linhas, setLinhas] = useState<LinhaSemana[]>(() =>
@@ -96,6 +99,19 @@ export const PainelPeriodizacaoAba: React.FC<PainelPeriodizacaoAbaProps> = ({
       }
       onSemanasChange(salvas.filter((s) => s.id))
       setSalvoEm(new Date())
+    } catch (err: unknown) {
+      // O saveSemanaPeriodo já faz upsert; falha aqui é erro real (rede/regra da API).
+      toast({
+        title: 'Erro ao salvar a periodização',
+        description: mensagemErroEtapa('Falha ao gravar as semanas', err, {
+          programa_id: 'Vínculo com o programa',
+          indice: 'Índice da semana',
+          rotulo: 'Rótulo da semana',
+          carga_planejada_kg: 'Carga planejada',
+          horas_treino: 'Horas de treino',
+        }),
+        variant: 'destructive',
+      })
     } finally {
       setSalvando(false)
     }
