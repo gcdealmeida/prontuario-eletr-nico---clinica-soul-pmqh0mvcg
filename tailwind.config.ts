@@ -3,6 +3,23 @@ import type { Config } from 'tailwindcss'
 import animatePlugin from 'tailwindcss-animate'
 import typographyPlugin from '@tailwindcss/typography'
 import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
+const fs = (globalThis as any).process.getBuiltinModule('fs')
+const path = (globalThis as any).process.getBuiltinModule('path')
+const { fileURLToPath } = (globalThis as any).process.getBuiltinModule('url')
+
+/* Copia byte a byte a Ferramenta de Periodização (app standalone servido em
+   /programas/index.html) do anexo original para public/programas/.
+   Este config roda em Node a cada dev/build (via PostCSS), então a cópia
+   acontece sempre que o projeto é construído — ver public/programas/
+   README-implantacao.md. O Vite copia public/ inteiro para dist/. */
+const __dirnameConfig = path.dirname(fileURLToPath(import.meta.url))
+const ORIGEM_FERRAMENTA = path.resolve(
+  __dirnameConfig,
+  'src/assets/programas-exercicios-clinica-soul-0b047.html',
+)
+const DESTINO_FERRAMENTA = path.resolve(__dirnameConfig, 'public/programas/index.html')
+fs.mkdirSync(path.dirname(DESTINO_FERRAMENTA), { recursive: true })
+fs.copyFileSync(ORIGEM_FERRAMENTA, DESTINO_FERRAMENTA)
 
 export default {
   darkMode: ['class'],
