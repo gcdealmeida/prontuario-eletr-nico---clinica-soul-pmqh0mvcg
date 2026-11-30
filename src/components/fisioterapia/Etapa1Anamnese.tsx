@@ -11,7 +11,26 @@ import type {
   ViscerasSistemicas,
   HabitosSaude,
 } from '@/types/database'
-import { User, Activity, AlertCircle, Heart, Moon, Coffee, Phone, Mail, MapPin } from 'lucide-react'
+import {
+  User,
+  Activity,
+  AlertCircle,
+  Heart,
+  Moon,
+  Coffee,
+  Phone,
+  Mail,
+  MapPin,
+  Pill,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+
+interface MedicacaoItem {
+  nome: string
+  dose: string
+  desde_quando: string
+}
 import { formatCPF, formatTelefone } from '@/lib/constants'
 import { formatarEnderecoCompleto } from '@/services/pacientes'
 
@@ -114,6 +133,27 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
   const handleHabitoChange = (key: keyof HabitosSaude, val: any) => {
     onChange('habitos_saude', { ...habitos, [key]: val })
   }
+
+  // ===== Medicações em uso (lista repetível salva dentro de anamnese_detalhada) =====
+  const medicacoes: MedicacaoItem[] = Array.isArray((anamnese as any).medicacoes)
+    ? ((anamnese as any).medicacoes as MedicacaoItem[])
+    : []
+
+  const atualizarMedicacoes = (lista: MedicacaoItem[]) => {
+    onChange('anamnese_detalhada', { ...anamnese, medicacoes: lista })
+  }
+
+  const handleMedicacaoChange = (idx: number, key: keyof MedicacaoItem, val: string) => {
+    const lista = [...medicacoes]
+    lista[idx] = { ...lista[idx], [key]: val }
+    atualizarMedicacoes(lista)
+  }
+
+  const adicionarMedicacao = () =>
+    atualizarMedicacoes([...medicacoes, { nome: '', dose: '', desde_quando: '' }])
+
+  const removerMedicacao = (idx: number) =>
+    atualizarMedicacoes(medicacoes.filter((_, i) => i !== idx))
 
   const idadeCalculada = calcIdade(paciente?.data_nascimento)
 
@@ -699,6 +739,91 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
             />
           </div>
         </div>
+      </div>
+
+      {/* (D2) Medicação em Uso */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 pb-2 border-b border-[#E9E1D2]">
+          <Pill className="h-5 w-5 text-[#8C6527]" />
+          <div>
+            <h4 className="text-base font-bold text-gray-900">Medicação em Uso</h4>
+            <span className="text-[11px] text-gray-500">
+              Nome da medicação, dose e desde quando o paciente toma
+            </span>
+          </div>
+        </div>
+
+        {medicacoes.length === 0 && (
+          <p className="text-xs text-gray-500 italic">
+            Nenhuma medicação registrada. Clique em “Adicionar Medicação” para incluir.
+          </p>
+        )}
+
+        <div className="space-y-3">
+          {medicacoes.map((med, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-2xl bg-gray-50/60 border border-gray-200 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                  Medicação {idx + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removerMedicacao(idx)}
+                  aria-label={`Remover Medicação ${idx + 1}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Remover
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="sm:col-span-2">
+                  <Label className="text-gray-600">Nome da Medicação</Label>
+                  <Input
+                    value={med.nome}
+                    onChange={(e) => handleMedicacaoChange(idx, 'nome', e.target.value)}
+                    placeholder="Ex: Losartana, Dipirona, Glucosamina..."
+                    autoComplete="off"
+                    className="mt-1 h-9 rounded-xl bg-white"
+                  />
+                </div>
+                <div>
+                  <Label className="text-gray-600">Dose</Label>
+                  <Input
+                    value={med.dose}
+                    onChange={(e) => handleMedicacaoChange(idx, 'dose', e.target.value)}
+                    placeholder="Ex: 50mg, 1 comprimido, 2x ao dia..."
+                    autoComplete="off"
+                    className="mt-1 h-9 rounded-xl bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Label className="text-gray-600">Desde Quando Toma</Label>
+                  <Input
+                    value={med.desde_quando}
+                    onChange={(e) => handleMedicacaoChange(idx, 'desde_quando', e.target.value)}
+                    placeholder="Ex: há 2 anos, desde 2023, desde janeiro..."
+                    autoComplete="off"
+                    className="mt-1 h-9 rounded-xl bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={adicionarMedicacao}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#8C6527] bg-[#FAF5EE] border border-[#E3C89A] hover:bg-[#F5EBD9] transition-colors"
+        >
+          <Plus className="h-4 w-4" />
+          Adicionar Medicação
+        </button>
       </div>
 
       {/* (E) Vísceras e Questões Sistêmicas */}
