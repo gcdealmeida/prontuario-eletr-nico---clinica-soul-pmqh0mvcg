@@ -57,13 +57,10 @@ import { BibliotecaExerciciosAba } from '@/components/programas/BibliotecaExerci
 import { PainelAcompanhamentoAba } from '@/components/programas/PainelAcompanhamentoAba'
 import { FerramentaPeriodizacaoIframe } from '@/components/programas/FerramentaPeriodizacaoIframe'
 
-type AbaArea =
-  | 'importacao'
-  | 'periodizacao'
-  | 'exercicios'
-  | 'biblioteca'
-  | 'acompanhamento'
-  | 'ferramenta'
+type AbaArea = 'importacao' | 'periodizacao' | 'exercicios' | 'biblioteca' | 'acompanhamento'
+
+/** Grandes áreas da modalidade: escolha inicial → Programa de Exercícios ou Ferramenta de Periodização. */
+type AreaModalidade = 'programa' | 'ferramenta'
 
 const ABAS: { id: AbaArea; rotulo: string; icone: React.ElementType }[] = [
   { id: 'importacao', rotulo: 'Importação', icone: FileSpreadsheet },
@@ -71,7 +68,6 @@ const ABAS: { id: AbaArea; rotulo: string; icone: React.ElementType }[] = [
   { id: 'exercicios', rotulo: 'Exercícios', icone: Dumbbell },
   { id: 'biblioteca', rotulo: 'Biblioteca de Exercícios', icone: Library },
   { id: 'acompanhamento', rotulo: 'Acompanhamento', icone: ClipboardList },
-  { id: 'ferramenta', rotulo: 'Ferramenta de Periodização', icone: Wrench },
 ]
 
 interface ProgramaCriado {
@@ -109,6 +105,11 @@ export const Programas: React.FC = () => {
   const modalidade = (searchParams.get('modalidade') as ModalidadePrograma | null) ?? null
   const programaId = searchParams.get('programa')
   const aba = (searchParams.get('aba') as AbaArea | null) ?? 'importacao'
+  // Grande área escolhida dentro da modalidade ('programa' | 'ferramenta');
+  // null = tela de escolha entre os dois painéis.
+  const area = (searchParams.get('area') as AreaModalidade | null) ?? null
+  const irParaArea = (novaArea: AreaModalidade | null) =>
+    irPara({ area: novaArea, programa: null, aba: null })
 
   const [programas, setProgramas] = useState<ProgramaAcompanhamentoRecord[]>([])
   const [carregando, setCarregando] = useState(false)
@@ -216,16 +217,81 @@ export const Programas: React.FC = () => {
     )
   }
 
+  // ===== ESCOLHA DA ÁREA (Programa de Exercícios × Ferramenta de Periodização) =====
+  if (!area) {
+    return (
+      <div className="min-h-dvh bg-[#FAF5EE] py-10 px-4">
+        <div className="mx-auto max-w-3xl space-y-8 text-center">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-black tracking-tight text-[#1E2530] sm:text-3xl">
+              {modalidade === 'reabilitacao' ? 'Reabilitação' : 'Personal'} — Programas de
+              Exercícios
+            </h1>
+            <p className="text-sm text-gray-600">Escolha o que deseja abrir nesta modalidade:</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => irParaArea('programa')}
+              className="group rounded-3xl border-2 border-[#E9E1D2] bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-[#8C6527] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6527]"
+            >
+              <Dumbbell className="mx-auto h-12 w-12 text-[#8C6527]" aria-hidden="true" />
+              <span className="mt-4 block text-xl font-black text-[#1E2530] group-hover:text-[#8C6527]">
+                Programa de Exercícios
+              </span>
+              <span className="mt-2 block text-sm text-gray-600">
+                Exercícios e Biblioteca de Exercícios, Acompanhamento, Periodização e Importação
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => irParaArea('ferramenta')}
+              className="group rounded-3xl border-2 border-[#E9E1D2] bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-[#1E2530] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E2530]"
+            >
+              <Wrench className="mx-auto h-12 w-12 text-[#1E2530]" aria-hidden="true" />
+              <span className="mt-4 block text-xl font-black text-[#1E2530] group-hover:text-[#8C6527]">
+                Ferramenta de Periodização
+              </span>
+              <span className="mt-2 block text-sm text-gray-600">
+                Montar periodizações e fichas de treino na ferramenta dedicada, em tela cheia
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ===== FERRAMENTA DE PERIODIZAÇÃO (tela cheia) =====
+  if (area === 'ferramenta') {
+    return (
+      <div className="min-h-dvh bg-[#FAF5EE]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 pt-4 pb-2 max-w-6xl mx-auto">
+          <Button variant="outline" size="sm" onClick={() => irParaArea(null)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar para a escolha
+          </Button>
+          <h1 className="flex-1 min-w-0 text-lg font-black tracking-tight text-[#1E2530]">
+            Ferramenta de Periodização
+          </h1>
+        </div>
+        <FerramentaPeriodizacaoIframe />
+      </div>
+    )
+  }
+
   // ===== ÁREA DA MODALIDADE =====
   return (
     <div className="min-h-dvh bg-[#FAF5EE] py-6 px-4">
       <div className="mx-auto max-w-6xl space-y-5">
         {/* Cabeçalho */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => irParaArea(null)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar para a escolha
+          </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            onClick={() => irPara({ modalidade: null, programa: null, aba: null })}
+            onClick={() => irPara({ modalidade: null, programa: null, aba: null, area: null })}
           >
             <ArrowLeft className="h-4 w-4 mr-1" /> Trocar modalidade
           </Button>
@@ -301,7 +367,6 @@ export const Programas: React.FC = () => {
               onNotasChange={setNotas}
             />
           )}
-          {aba === 'ferramenta' && <FerramentaPeriodizacaoIframe />}
         </div>
 
         {/* Lista de programas */}
