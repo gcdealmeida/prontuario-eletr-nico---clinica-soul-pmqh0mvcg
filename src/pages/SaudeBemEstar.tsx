@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  ExternalLink,
-  Activity,
-  Smartphone,
-  Sparkles,
-  UserPlus,
-  HeartPulse,
-} from 'lucide-react'
+import { ArrowLeft, Activity, Smartphone, Sparkles, UserPlus, HeartPulse } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -51,6 +43,8 @@ import { SaudeHealthTrackerSection } from '@/components/saude/SaudeHealthTracker
 import type { PacienteRecord } from '@/types/database'
 
 export type ModoSaude = 'clinica' | 'health_tracker'
+/** Áreas da tela de escolha de Saúde & Bem-Estar (padrão da página Programas). */
+export type AreaSaude = 'clinica' | 'cliente' | 'painel'
 
 export default function SaudeBemEstar() {
   const { user, isProfissional } = useAuth()
@@ -67,34 +61,50 @@ export default function SaudeBemEstar() {
   const [modalNovoCliente, setModalNovoCliente] = useState(false)
 
   // Fonte única de verdade: a query string.
-  // - "Clínica — Monitoramento em tempo real" (clique principal): REDIRECIONA
-  //   (mesma aba) ao app externo SOUL Health Tracker, onde a Dra./Prof. entra
-  //   com o login dela. Nada renderiza localmente nesse clique.
-  // - ?interno=1: painel de monitoramento interno (v0.0.173) — caminho
-  //   secundário claro, acessível pelo botão "Painel de monitoramento interno".
-  // - ?modo=health_tracker: acesso ao app do cliente (para testes).
-  // - ?cliente=<id>: visão individual do cliente.
-  const modoHealthTracker = searchParams.get('modo') === 'health_tracker'
-  const painelInterno = searchParams.get('interno') === '1'
-  const realtime = useSaudeRealtime(painelInterno && !clienteSelecionadoId)
+  // - Sem ?area=: TELA DE ESCOLHA com três botões/painéis grandes (mesmo
+  //   padrão da página Programas, v0.0.198):
+  //   "App SOUL HTR - Clínica (Monitoramento)" — REDIRECIONA (mesma aba) ao
+  //   app externo SOUL Health Tracker, como antes;
+  //   "App SOUL HTR - Cliente (App do cliente)" → ?area=cliente;
+  //   "Painel de Monitoramento" → ?area=painel.
+  // - ?area=cliente: acesso ao app do cliente (Health Tracker).
+  // - ?area=painel: painel de monitoramento clínico (visão geral anterior).
+  // Compatibilidade com links antigos: ?modo=health_tracker vira 'cliente';
+  // ?interno=1 e ?cliente=<id> (deep links do PainelMonitorClinico) viram 'painel'.
+  const areaParam = searchParams.get('area')
+  const area: AreaSaude | null =
+    areaParam === 'clinica' || areaParam === 'cliente' || areaParam === 'painel'
+      ? areaParam
+      : searchParams.get('modo') === 'health_tracker'
+        ? 'cliente'
+        : searchParams.get('interno') === '1' || clienteSelecionadoId
+          ? 'painel'
+          : null
+  const realtime = useSaudeRealtime(area === 'painel' && !clienteSelecionadoId)
 
-  /** Clique principal em "Clínica": redireciona (mesma aba) ao app externo. */
+  /** Clique em "App SOUL HTR - Clínica (Monitoramento)": redireciona (mesma aba) ao app externo. */
   const irParaClinica = () => {
     window.location.href = URL_HEALTH_TRACKER
   }
 
-  /** Caminho secundário: abre o painel de monitoramento interno. */
-  const abrirPainelInterno = () => {
+  /** Volta para a tela de escolha, limpando os parâmetros de área. */
+  const voltarParaEscolha = () => {
     const next = new URLSearchParams(searchParams)
-    next.set('interno', '1')
-    setSearchParams(next, { replace: true })
+    next.delete('area')
+    next.delete('modo')
+    next.delete('interno')
+    next.delete('cliente')
+    setSearchParams(next, { replace: false })
   }
 
-  /** Abre o acesso ao app do cliente (Health Tracker) dentro da página. */
-  const abrirSaudeAcesso = () => {
+  /** Seleciona uma das áreas da tela de escolha na URL. */
+  const escolherArea = (nova: Exclude<AreaSaude, null>) => {
     const next = new URLSearchParams(searchParams)
-    next.set('modo', 'health_tracker')
-    setSearchParams(next, { replace: true })
+    next.delete('modo')
+    next.delete('interno')
+    next.delete('cliente')
+    next.set('area', nova)
+    setSearchParams(next, { replace: false })
   }
 
   /** Abre a visão individual de um cliente preservando o painel interno. */
@@ -188,54 +198,63 @@ export default function SaudeBemEstar() {
     }
   }
 
-  /** Alternador Clínica / Health Tracker — visível no topo da área. */
-  const AlternadorModos = (
-    <div
-      className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-2xl border border-[#E2D4BF]"
-      style={{ backgroundColor: SOUL_HTR.bg }}
-    >
-      <button
-        type="button"
-        onClick={irParaClinica}
-        className="flex-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-        style={{ backgroundColor: SOUL_HTR.marrom, color: '#FFF8ED' }}
-        title="Redireciona ao app externo Health Tracker (entrar como Dra./Prof.)"
-      >
-        <HeartPulse className="h-4 w-4" />
-        Clínica — Monitoramento em tempo real
-        <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-      </button>
-      <button
-        type="button"
-        onClick={abrirPainelInterno}
-        className="flex-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-        style={
-          painelInterno
-            ? { backgroundColor: SOUL_HTR.marrom, color: '#FFF8ED' }
-            : { color: SOUL_HTR.marrom, backgroundColor: 'transparent' }
-        }
-        aria-pressed={painelInterno}
-        title="Painel de monitoramento interno (dentro do app da clínica)"
-      >
-        <Activity className="h-4 w-4" />
-        Painel de monitoramento interno
-      </button>
-      <button
-        type="button"
-        onClick={abrirSaudeAcesso}
-        className="flex-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-        style={
-          modoHealthTracker
-            ? { backgroundColor: SOUL_HTR.marrom, color: '#FFF8ED' }
-            : { color: SOUL_HTR.marrom, backgroundColor: 'transparent' }
-        }
-        aria-pressed={modoHealthTracker}
-      >
-        <Smartphone className="h-4 w-4" />
-        Health Tracker (App do Cliente)
-      </button>
-    </div>
-  )
+  // ===== TELA DE ESCOLHA (sem ?area=) — mesmo padrão da página Programas =====
+  if (!area) {
+    return (
+      <div className="min-h-dvh bg-[#FAF5EE] py-10 px-4">
+        <div className="mx-auto max-w-4xl space-y-8 text-center">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-black tracking-tight text-[#33221C] sm:text-3xl">
+              Saúde & Bem-Estar
+            </h1>
+            <p className="text-sm text-[#73574A]">Escolha a área que deseja abrir:</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={irParaClinica}
+              className="group rounded-3xl border-2 border-[#E2D4BF] bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-[#7B4B2A] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B4B2A]"
+            >
+              <HeartPulse className="mx-auto h-12 w-12 text-[#7B4B2A]" aria-hidden="true" />
+              <span className="mt-4 block text-lg font-black text-[#33221C] group-hover:text-[#7B4B2A]">
+                App SOUL HTR - Clínica (Monitoramento)
+              </span>
+              <span className="mt-2 block text-sm text-[#73574A]">
+                Monitoramento em tempo real — abre o app externo Health Tracker (entrar como
+                Dra./Prof.)
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => escolherArea('cliente')}
+              className="group rounded-3xl border-2 border-[#E2D4BF] bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-[#C9A063] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A063]"
+            >
+              <Smartphone className="mx-auto h-12 w-12 text-[#C9A063]" aria-hidden="true" />
+              <span className="mt-4 block text-lg font-black text-[#33221C] group-hover:text-[#7B4B2A]">
+                App SOUL HTR - Cliente (App do cliente)
+              </span>
+              <span className="mt-2 block text-sm text-[#73574A]">
+                Acesso ao aplicativo do cliente (Health Tracker), em nova aba
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => escolherArea('painel')}
+              className="group rounded-3xl border-2 border-[#E2D4BF] bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-[#5C3A21] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5C3A21]"
+            >
+              <Activity className="mx-auto h-12 w-12 text-[#5C3A21]" aria-hidden="true" />
+              <span className="mt-4 block text-lg font-black text-[#33221C] group-hover:text-[#7B4B2A]">
+                Painel de Monitoramento
+              </span>
+              <span className="mt-2 block text-sm text-[#73574A]">
+                Painel de monitoramento clínico dos clientes, dentro do app da clínica
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   /* ------------------------------------------------------------------ */
   /* Visão individual do cliente                                         */
@@ -243,18 +262,16 @@ export default function SaudeBemEstar() {
   if (clienteSelecionado) {
     return (
       <div className="max-w-6xl mx-auto space-y-6 p-4 md:p-6">
-        {AlternadorModos}
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => selecionarCliente('')}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" onClick={voltarParaEscolha}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar para a escolha
           </Button>
-          <span className="text-xs" style={{ color: SOUL_HTR.textoSuave }}>
-            Botão "Clínica" abre o app Health Tracker (entrar como Dra./Prof.) — o painel interno
-            fica no caminho "Painel de monitoramento interno".
-          </span>
+          <Button variant="ghost" size="sm" onClick={() => selecionarCliente('')}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar ao painel
+          </Button>
         </div>
-        {modoHealthTracker && <SaudeAcessoHealthTracker clientes={clientes} isAdmin={isAdmin} />}
-        {painelInterno && (
+        {area === 'cliente' && <SaudeAcessoHealthTracker clientes={clientes} isAdmin={isAdmin} />}
+        {area === 'painel' && (
           <Button
             variant="outline"
             size="sm"
@@ -262,7 +279,7 @@ export default function SaudeBemEstar() {
             style={{ borderColor: SOUL_HTR.dourado, color: SOUL_HTR.marrom }}
             onClick={() => selecionarCliente('')}
           >
-            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar ao painel de monitoramento interno
+            <ArrowLeft className="h-4 w-4 mr-1" /> Voltar ao painel de monitoramento
           </Button>
         )}
         <div>
@@ -299,58 +316,33 @@ export default function SaudeBemEstar() {
   /* ------------------------------------------------------------------ */
   return (
     <div className="max-w-6xl mx-auto space-y-6 p-4 md:p-6">
-      {AlternadorModos}
+      <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+        <Button variant="outline" size="sm" onClick={voltarParaEscolha}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> Voltar para a escolha
+        </Button>
+        {area === 'painel' && (
+          <div className="flex-1 min-w-0">
+            <h1 className="text-2xl font-bold text-[#33221C] flex items-center gap-2">
+              <Sparkles className="h-6 w-6 text-[#C9A46A]" /> Painel de Monitoramento
+            </h1>
+            <p className="text-sm text-[#73574A]">
+              {isProfissional
+                ? 'Acompanhe o dia a dia de saúde dos pacientes designados a você.'
+                : 'Acompanhe o que cada cliente registra: atividade física, sono, bebidas, alimentos, exames e sintomas.'}
+            </p>
+          </div>
+        )}
+        {area === 'painel' && !isProfissional && (
+          <Button onClick={() => setModalNovoCliente(true)}>
+            <UserPlus className="h-4 w-4 mr-2" /> Novo Cliente de Saúde
+          </Button>
+        )}
+      </div>
 
-      {modoHealthTracker ? (
+      {area === 'cliente' ? (
         <SaudeAcessoHealthTracker clientes={clientes} isAdmin={isAdmin} />
-      ) : painelInterno ? (
-        <PainelMonitorClinico
-          clientes={realtime.clientes}
-          registros={realtime.registros}
-          lembretes={realtime.lembretes}
-          carregando={realtime.carregando}
-          notificacoes={realtime.notificacoes}
-          recarregar={realtime.recarregar}
-          naoLidas={realtime.naoLidas}
-          sinoAberto={realtime.sinoAberto}
-          setSinoAberto={realtime.setSinoAberto}
-          conectado={realtime.conectado}
-          onAbrirCliente={abrirClienteInterno}
-        />
       ) : (
-        <div className="space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-[#33221C] flex items-center gap-2">
-                <Sparkles className="h-6 w-6 text-[#C9A46A]" /> Saúde & Bem-Estar
-              </h1>
-              <p className="text-sm text-[#73574A]">
-                {isProfissional
-                  ? 'Acompanhe o dia a dia de saúde dos pacientes designados a você.'
-                  : 'Acompanhe o que cada cliente registra: atividade física, sono, bebidas, alimentos, exames e sintomas.'}
-              </p>
-            </div>
-            {!isProfissional && (
-              <Button onClick={() => setModalNovoCliente(true)}>
-                <UserPlus className="h-4 w-4 mr-2" /> Novo Cliente de Saúde
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-xs">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={abrirPainelInterno}
-              style={{ borderColor: SOUL_HTR.dourado, color: SOUL_HTR.marrom }}
-            >
-              <Activity className="h-4 w-4 mr-1.5" /> Painel de monitoramento interno
-            </Button>
-            <span style={{ color: SOUL_HTR.textoSuave }}>
-              O botão "Clínica" agora abre o app Health Tracker externo — o monitoramento em tempo
-              real dentro da clínica fica aqui.
-            </span>
-          </div>
-
+        <>
           {/* O PainelMonitorClinico é a ÚNICA lista de cartões de clientes
               (seção "Por Cliente") — alimentada exclusivamente por
               saude_clientes via useSaudeRealtime. Não há uma segunda grade
@@ -435,7 +427,7 @@ export default function SaudeBemEstar() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
+        </>
       )}
     </div>
   )
