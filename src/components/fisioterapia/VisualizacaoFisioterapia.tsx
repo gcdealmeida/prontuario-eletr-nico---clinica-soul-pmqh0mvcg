@@ -18,6 +18,7 @@ import {
   isMovimentoColunaLinhaMedia,
 } from '@/lib/fisioterapiaModel'
 import { getFileUrl } from '@/services/avaliacoes'
+import { SecaoIdentificacaoEditavel } from './SecaoIdentificacaoEditavel'
 import { TabelaDinamometria } from './TabelaDinamometria'
 import { TextoForcaFormatado } from './TextoForcaFormatado'
 import {
@@ -69,6 +70,12 @@ export const VisualizacaoFisioterapia: React.FC<VisualizacaoFisioterapiaProps> =
 
   return (
     <div className="space-y-8 print:space-y-6">
+      {/* 0. IDENTIFICAÇÃO (editável: nascimento, endereço, acompanhante, responsável) */}
+      <SecaoIdentificacaoEditavel
+        avaliacao={avaliacao}
+        paciente={avaliacao.expand?.paciente_id as any}
+      />
+
       {/* 1. ANAMNESE ESTRATÉGICA */}
       <div className="space-y-4">
         <h3 className="text-sm font-bold uppercase tracking-wider text-blue-700 bg-blue-50/70 p-2.5 rounded-xl flex items-center gap-2">

@@ -236,14 +236,28 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
     atualizarMedicacoes(medicacoes.filter((_, i) => i !== idx))
 
   // ===== Data de Nascimento (editável) e Idade automática pela data da avaliação =====
-  const dataNascAtual: string = anamnese.data_nascimento || paciente?.data_nascimento || ''
+  // O PocketBase devolve timestamps ("1947-08-11 00:00:00.000Z"); <input type="date">
+  // exige "YYYY-MM-DD". Sem este corte o campo aparece vazio, o efeito abaixo grava
+  // string vazia na anamnese e handleDataNascimentoChange apaga o cadastro do paciente.
+  const normalizarDataNascimento = (v?: string | null): string => {
+    if (!v) return ''
+    const s = String(v).trim()
+    return s.length >= 10 ? s.substring(0, 10) : s
+  }
+  const dataNascAtual: string =
+    normalizarDataNascimento(anamnese.data_nascimento) ||
+    normalizarDataNascimento(paciente?.data_nascimento) ||
+    ''
   const dataAvaliacaoAtual: string =
     formData.data_avaliacao || new Date().toISOString().substring(0, 10)
   const idadeCalculada = calcularIdadeNaData(dataNascAtual, dataAvaliacaoAtual)
 
-  // Se nasceu/idade mudou (ou veio do cadastro), refletir na anamnese
+  // Se nasceu/idade mudou (ou veio do cadastro), refletir na anamnese.
+  // Comparar com o valor já NORMALIZADO (YYYY-MM-DD) para não disparar o efeito
+  // (e nunca sobrescrever com vazio) quando o paciente já tem data no cadastro.
   useEffect(() => {
-    if (anamnese.data_nascimento !== dataNascAtual || anamnese.idade_calculada !== idadeCalculada) {
+    const nascJaNormalizado = normalizarDataNascimento(anamnese.data_nascimento)
+    if (nascJaNormalizado !== dataNascAtual || anamnese.idade_calculada !== idadeCalculada) {
       onChange('anamnese_detalhada', {
         ...anamnese,
         data_nascimento: dataNascAtual,
@@ -259,8 +273,9 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
       data_nascimento: val,
       idade_calculada: idade,
     })
-    // Sincronizar o cadastro do paciente se a data mudou
-    if (paciente && val !== (paciente.data_nascimento || '')) {
+    // Sincronizar o cadastro do paciente SOMENTE quando o usuário digita uma data real.
+    // Jamais enviar string vazia: isso apagaria a data já cadastrada.
+    if (paciente && val && val !== normalizarDataNascimento(paciente.data_nascimento)) {
       updatePaciente(paciente.id, { data_nascimento: val }).catch(() => {
         toast({
           title: 'Aviso',
