@@ -210,6 +210,11 @@ export interface TimelineRecord {
 
 export interface AnamneseDetalhadaFisio {
   data_avaliacao?: string
+  data_nascimento?: string
+  idade_calculada?: string
+  acompanhante?: string
+  responsavel?: string
+  medicacoes?: Array<{ nome: string; dose: string; desde_quando: string }>
   peso?: number
   altura?: number
   imc?: number
@@ -247,7 +252,7 @@ export interface AnamneseDetalhadaFisio {
 }
 
 export interface QueixaItem {
-  titulo: 'Principal' | 'Secundária' | 'Terciária'
+  titulo: 'Principal' | 'Secundária' | 'Terciária' | 'Complementar'
   queixa: string
   desde_quando: string
   tipo: string

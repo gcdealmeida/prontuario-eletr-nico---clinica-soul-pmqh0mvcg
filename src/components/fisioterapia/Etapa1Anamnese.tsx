@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -24,6 +24,7 @@ import {
   Pill,
   Plus,
   Trash2,
+  Users,
 } from 'lucide-react'
 
 interface MedicacaoItem {
@@ -32,7 +33,8 @@ interface MedicacaoItem {
   desde_quando: string
 }
 import { formatCPF, formatTelefone } from '@/lib/constants'
-import { formatarEnderecoCompleto } from '@/services/pacientes'
+import { formatarEnderecoCompleto, updatePaciente } from '@/services/pacientes'
+import { useToast } from '@/hooks/use-toast'
 
 interface Etapa1AnamneseProps {
   formData: Record<string, any>
@@ -40,22 +42,49 @@ interface Etapa1AnamneseProps {
   paciente?: PacienteRecord
 }
 
+export const MAX_QUEIXAS_COMPLEMENTARES = 6
+
+/** Calcula a idade em anos completos (ou em meses, se < 1 ano) na data de referência. */
+export const calcularIdadeNaData = (dataNasc?: string, dataRef?: string): string => {
+  if (!dataNasc) return ''
+  const parts = dataNasc.split('-')
+  if (parts.length < 3) return ''
+  const nasc = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+  if (isNaN(nasc.getTime())) return ''
+  const hoje = dataRef ? dataRef.split('-') : null
+  const ref =
+    hoje && hoje.length >= 3
+      ? new Date(Number(hoje[0]), Number(hoje[1]) - 1, Number(hoje[2]))
+      : new Date()
+  if (isNaN(ref.getTime())) return ''
+
+  let anos = ref.getFullYear() - nasc.getFullYear()
+  let meses = ref.getMonth() - nasc.getMonth()
+  let dias = ref.getDate() - nasc.getDate()
+  if (dias < 0) {
+    meses -= 1
+    const diasNoMesAnterior = new Date(ref.getFullYear(), ref.getMonth(), 0).getDate()
+    dias += diasNoMesAnterior
+  }
+  if (meses < 0) {
+    anos -= 1
+    meses += 12
+  }
+
+  const totalMeses = anos * 12 + meses
+  if (totalMeses < 12) {
+    return totalMeses <= 0 ? 'Recém-nascido' : `${totalMeses} ${totalMeses === 1 ? 'mês' : 'meses'}`
+  }
+  return `${anos} ${anos === 1 ? 'ano' : 'anos'}`
+}
+
 export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChange, paciente }) => {
+  const { toast } = useToast()
+  const [queixasAbertas, setQueixasAbertas] = useState<Set<number>>(new Set([0]))
   const anamnese: AnamneseDetalhadaFisio = formData.anamnese_detalhada || {}
   const queixas: QueixaItem[] = formData.queixas_multiplas || QUEIXAS_INICIAIS_PADRAO
   const visceras: ViscerasSistemicas = formData.visceras_sistemicas || {}
   const habitos: HabitosSaude = formData.habitos_saude || {}
-
-  // Auto-calcular idade com base no nascimento
-  const calcIdade = (dataNasc?: string) => {
-    if (!dataNasc) return ''
-    const parts = dataNasc.split('-')
-    if (parts.length < 3) return ''
-    const nasc = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-    const diff = Date.now() - nasc.getTime()
-    const ageDt = new Date(diff)
-    return Math.abs(ageDt.getUTCFullYear() - 1970)
-  }
 
   // Auto-calcular IMC
   useEffect(() => {
@@ -126,6 +155,57 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
     }
   }
 
+  // ===== Queixas complementares (lista dinâmica, máx. MAX_QUEIXAS_COMPLEMENTARES) =====
+  const queixasComplementares = queixas.slice(1)
+  const proximoTituloComplementar = (): QueixaItem['titulo'] => {
+    const fixos: QueixaItem['titulo'][] = ['Secundária', 'Terciária']
+    for (const t of fixos) {
+      if (!queixas.some((q) => q.titulo === t)) return t
+    }
+    return 'Complementar'
+  }
+  const podeAdicionarQueixa = queixasComplementares.length < MAX_QUEIXAS_COMPLEMENTARES
+
+  const adicionarQueixa = () => {
+    if (!podeAdicionarQueixa) return
+    const nova: QueixaItem = {
+      titulo: proximoTituloComplementar(),
+      queixa: '',
+      desde_quando: '',
+      tipo: '',
+      eva: 0,
+      historico: '',
+      pior_momento_dia: '',
+      movimento_piora: '',
+      o_que_alivia: '',
+      observacoes_gerais: '',
+    }
+    const novaLista = [...queixas, nova]
+    onChange('queixas_multiplas', novaLista)
+    setQueixasAbertas((prev) => new Set([...prev, novaLista.length - 1]))
+  }
+
+  const removerQueixaComplementar = (idx: number) => {
+    if (idx === 0) return
+    onChange(
+      'queixas_multiplas',
+      queixas.filter((_, i) => i !== idx),
+    )
+    setQueixasAbertas((prev) => new Set([...prev].filter((i) => i !== idx)))
+  }
+
+  const alternarQueixaAberta = (idx: number) => {
+    setQueixasAbertas((prev) => {
+      const novo = new Set(prev)
+      if (novo.has(idx)) {
+        novo.delete(idx)
+      } else {
+        novo.add(idx)
+      }
+      return novo
+    })
+  }
+
   const handleVisceraChange = (key: keyof ViscerasSistemicas, val: string) => {
     onChange('visceras_sistemicas', { ...visceras, [key]: val })
   }
@@ -155,7 +235,41 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
   const removerMedicacao = (idx: number) =>
     atualizarMedicacoes(medicacoes.filter((_, i) => i !== idx))
 
-  const idadeCalculada = calcIdade(paciente?.data_nascimento)
+  // ===== Data de Nascimento (editável) e Idade automática pela data da avaliação =====
+  const dataNascAtual: string = anamnese.data_nascimento || paciente?.data_nascimento || ''
+  const dataAvaliacaoAtual: string =
+    formData.data_avaliacao || new Date().toISOString().substring(0, 10)
+  const idadeCalculada = calcularIdadeNaData(dataNascAtual, dataAvaliacaoAtual)
+
+  // Se nasceu/idade mudou (ou veio do cadastro), refletir na anamnese
+  useEffect(() => {
+    if (anamnese.data_nascimento !== dataNascAtual || anamnese.idade_calculada !== idadeCalculada) {
+      onChange('anamnese_detalhada', {
+        ...anamnese,
+        data_nascimento: dataNascAtual,
+        idade_calculada: idadeCalculada,
+      })
+    }
+  }, [dataNascAtual, idadeCalculada])
+
+  const handleDataNascimentoChange = (val: string) => {
+    const idade = calcularIdadeNaData(val, dataAvaliacaoAtual)
+    onChange('anamnese_detalhada', {
+      ...anamnese,
+      data_nascimento: val,
+      idade_calculada: idade,
+    })
+    // Sincronizar o cadastro do paciente se a data mudou
+    if (paciente && val !== (paciente.data_nascimento || '')) {
+      updatePaciente(paciente.id, { data_nascimento: val }).catch(() => {
+        toast({
+          title: 'Aviso',
+          description: 'Não foi possível atualizar a data de nascimento no cadastro do paciente.',
+          variant: 'destructive',
+        })
+      })
+    }
+  }
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -183,6 +297,9 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
         <div className="flex items-center gap-2 pb-2 border-b border-[#E9E1D2]">
           <User className="h-5 w-5 text-[#8C6527]" />
           <h4 className="text-base font-bold text-gray-900">(a) Dados Iniciais e Identificação</h4>
+          <span className="ml-auto text-[11px] text-gray-500 italic">
+            Campos de identificação editáveis nesta tela
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
@@ -204,12 +321,20 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
             />
           </div>
           <div>
-            <Label className="text-gray-600 font-semibold">Data de Nascimento / Idade</Label>
+            <Label className="text-gray-600 font-semibold">Data de Nascimento</Label>
             <Input
-              value={`${paciente?.data_nascimento || '—'} (${idadeCalculada ? `${idadeCalculada} anos` : '—'})`}
-              readOnly
-              className="mt-1 h-9 rounded-xl bg-gray-50 text-gray-700"
+              type="date"
+              value={dataNascAtual}
+              onChange={(e) => handleDataNascimentoChange(e.target.value)}
+              className="mt-1 h-9 rounded-xl"
             />
+          </div>
+          <div>
+            <Label className="text-gray-600 font-semibold">Idade (automática)</Label>
+            <div className="mt-1 h-9 px-3 rounded-xl bg-[#FAF5EE] border border-[#E9E1D2] flex items-center">
+              <span className="font-bold text-[#8C6527] text-xs">{idadeCalculada || '—'}</span>
+              <span className="text-[10px] text-gray-500 ml-2 truncate">na data da avaliação</span>
+            </div>
           </div>
           <div>
             <Label className="text-gray-600 font-semibold">CPF</Label>
@@ -305,6 +430,28 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
             />
           </div>
 
+          <div>
+            <Label className="text-gray-600 font-semibold">Acompanhante (opcional)</Label>
+            <Input
+              placeholder="Ex: Maria (esposa), João (filho)..."
+              value={anamnese.acompanhante || ''}
+              onChange={(e) => handleAnamneseChange('acompanhante', e.target.value)}
+              autoComplete="off"
+              className="mt-1 h-9 rounded-xl"
+            />
+          </div>
+          <div>
+            <Label className="text-gray-600 font-semibold">
+              Nome do Pai / Mãe / Responsável (opcional)
+            </Label>
+            <Input
+              placeholder="Ex: Carlos Souza (pai), Ana Souza (mãe)..."
+              value={anamnese.responsavel || ''}
+              onChange={(e) => handleAnamneseChange('responsavel', e.target.value)}
+              autoComplete="off"
+              className="mt-1 h-9 rounded-xl"
+            />
+          </div>
           <div className="sm:col-span-2">
             <Label className="text-gray-600 font-semibold">Diagnóstico Médico</Label>
             <Input
@@ -326,7 +473,44 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
         </div>
       </div>
 
-      {/* (B) Anamnese Clínica Estratégica (5 Partes) */}
+      {/* (B) Contatos e Responsáveis (Acompanhante / Pai-Mãe-Responsável) */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 pb-2 border-b border-[#E9E1D2]">
+          <Users className="h-5 w-5 text-[#8C6527]" />
+          <div>
+            <h4 className="text-base font-bold text-gray-900">
+              Acompanhante e Responsável (opcionais)
+            </h4>
+            <span className="text-[11px] text-gray-500">
+              Nome do acompanhante e do pai / mãe / responsável, se houver
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <Label className="text-gray-600 font-semibold">Acompanhante</Label>
+            <Input
+              placeholder="Ex: Maria (esposa), João (filho)..."
+              value={anamnese.acompanhante || ''}
+              onChange={(e) => handleAnamneseChange('acompanhante', e.target.value)}
+              autoComplete="off"
+              className="mt-1 h-9 rounded-xl"
+            />
+          </div>
+          <div>
+            <Label className="text-gray-600 font-semibold">Nome do Pai / Mãe / Responsável</Label>
+            <Input
+              placeholder="Ex: Carlos Souza (pai), Ana Souza (mãe)..."
+              value={anamnese.responsavel || ''}
+              onChange={(e) => handleAnamneseChange('responsavel', e.target.value)}
+              autoComplete="off"
+              className="mt-1 h-9 rounded-xl"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* (C) Anamnese Clínica Estratégica (5 Partes) */}
       <div className="space-y-5 p-5 rounded-2xl bg-[#FCFAF7] border border-[#E9E1D2]">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -571,7 +755,7 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
         </div>
       </div>
 
-      {/* (C) Queixas (Principal, Secundária, Terciária) */}
+      {/* (D) Queixas Clínicas (Principal e Complementares — lista dinâmica) */}
       <div className="space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#E9E1D2]">
           <AlertCircle className="h-5 w-5 text-[#8C6527]" />
@@ -581,124 +765,201 @@ export const Etapa1Anamnese: React.FC<Etapa1AnamneseProps> = ({ formData, onChan
         </div>
 
         <div className="space-y-4">
-          {queixas.map((q, idx) => (
-            <div
-              key={q.titulo}
-              className={`p-4 rounded-2xl border ${
-                idx === 0 ? 'bg-blue-50/40 border-blue-200' : 'bg-gray-50/60 border-gray-200'
-              } space-y-3`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
-                  Queixa {q.titulo} {idx === 0 && '(Obrigatória)'}
-                </span>
-                <span className="text-xs font-bold text-[#8C6527]">EVA: {q.eva}/10</span>
-              </div>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <p className="text-xs text-gray-500">
+              A queixa <span className="font-semibold text-gray-700">Principal</span> é obrigatória.
+              Toque em “+ Queixa” para adicionar queixas complementares (máx.{' '}
+              {MAX_QUEIXAS_COMPLEMENTARES}).
+            </p>
+            {podeAdicionarQueixa ? (
+              <button
+                type="button"
+                onClick={adicionarQueixa}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#8C6527] bg-[#FAF5EE] border border-[#E3C89A] hover:bg-[#F5EBD9] transition-colors"
+              >
+                <Plus className="h-4 w-4" />+ Queixa
+              </button>
+            ) : (
+              <span className="text-xs text-gray-400 italic">
+                Limite de {MAX_QUEIXAS_COMPLEMENTARES} queixas complementares atingido
+              </span>
+            )}
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div className="sm:col-span-2">
-                  <Label className="text-gray-600">Descrição da Queixa</Label>
-                  <Input
-                    value={q.queixa}
-                    onChange={(e) => handleQueixaChange(idx, 'queixa', e.target.value)}
-                    placeholder="Ex: Dor na face anterior do ombro D..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-600">Desde Quando</Label>
-                  <Input
-                    value={q.desde_quando}
-                    onChange={(e) => handleQueixaChange(idx, 'desde_quando', e.target.value)}
-                    placeholder="Ex: 3 semanas, 2 anos..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-600">Tipo de Dor / Sintoma</Label>
-                  <Input
-                    value={q.tipo}
-                    onChange={(e) => handleQueixaChange(idx, 'tipo', e.target.value)}
-                    placeholder="Queimação, pontada, pressão, aperto..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-
-                {/* EVA Slider */}
-                <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-xl bg-white border border-gray-100">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-gray-700">
-                      Escala Visual Analógica (EVA) de Dor (0 a 10)
-                    </span>
-                    <span className="font-bold text-sm text-[#8C6527]">{q.eva} / 10</span>
+          {queixas.map((q, idx) => {
+            const estaAberta = queixasAbertas.has(idx) || idx === 0
+            const temConteudo = Boolean(
+              q.queixa ||
+              q.desde_quando ||
+              q.tipo ||
+              q.pior_momento_dia ||
+              q.movimento_piora ||
+              q.o_que_alivia,
+            )
+            return (
+              <div
+                key={`${idx}-${q.titulo}`}
+                className={`p-4 rounded-2xl border ${
+                  idx === 0 ? 'bg-blue-50/40 border-blue-200' : 'bg-gray-50/60 border-gray-200'
+                } space-y-3`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                    Queixa {q.titulo} {idx === 0 && '(Obrigatória)'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#8C6527]">EVA: {q.eva}/10</span>
+                    {idx > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => alternarQueixaAberta(idx)}
+                          aria-label={
+                            estaAberta
+                              ? `Recolher quadro da Queixa ${q.titulo}`
+                              : `Abrir quadro da Queixa ${q.titulo}`
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
+                        >
+                          {estaAberta ? 'Recolher' : 'Abrir quadro'}
+                          {temConteudo && !estaAberta && (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-[#C9A46A]"
+                              title="Esta queixa já tem informações preenchidas"
+                            />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removerQueixaComplementar(idx)}
+                          aria-label={`Remover Queixa ${q.titulo}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remover
+                        </button>
+                      </>
+                    )}
                   </div>
-                  <Slider
-                    value={[q.eva]}
-                    max={10}
-                    step={1}
-                    onValueChange={(vals) => handleQueixaChange(idx, 'eva', vals[0])}
-                    className="py-1"
-                  />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-1">
-                    <span>0 - Sem dor</span>
-                    <span>5 - Dor moderada</span>
-                    <span>10 - Pior dor imaginável</span>
+                </div>
+
+                {!estaAberta && (
+                  <p className="text-xs text-gray-500 italic truncate">
+                    {q.queixa || 'Quadro ainda sem preenchimento — clique em “Abrir quadro”.'}
+                  </p>
+                )}
+
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs ${
+                    estaAberta ? '' : 'hidden'
+                  }`}
+                >
+                  <div className="sm:col-span-2">
+                    <Label className="text-gray-600">Descrição da Queixa</Label>
+                    <Input
+                      value={q.queixa}
+                      onChange={(e) => handleQueixaChange(idx, 'queixa', e.target.value)}
+                      placeholder="Ex: Dor na face anterior do ombro D..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-gray-600">Desde Quando</Label>
+                    <Input
+                      value={q.desde_quando}
+                      onChange={(e) => handleQueixaChange(idx, 'desde_quando', e.target.value)}
+                      placeholder="Ex: 3 semanas, 2 anos..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-gray-600">Tipo de Dor / Sintoma</Label>
+                    <Input
+                      value={q.tipo}
+                      onChange={(e) => handleQueixaChange(idx, 'tipo', e.target.value)}
+                      placeholder="Queimação, pontada, pressão, aperto..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+
+                  {/* EVA Slider */}
+                  <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-xl bg-white border border-gray-100">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="text-xs font-semibold text-gray-700">
+                        Escala Visual Analógica (EVA) de Dor (0 a 10)
+                      </span>
+                      <span className="font-bold text-sm text-[#8C6527]">{q.eva} / 10</span>
+                    </div>
+                    <Slider
+                      value={[q.eva]}
+                      max={10}
+                      step={1}
+                      onValueChange={(vals) => handleQueixaChange(idx, 'eva', vals[0])}
+                      className="py-1"
+                    />
+                    <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+                      <span>0 - Sem dor</span>
+                      <span>5 - Dor moderada</span>
+                      <span>10 - Pior dor imaginável</span>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <Label className="text-gray-600">Pior Momento do Dia</Label>
+                    <Input
+                      value={q.pior_momento_dia}
+                      onChange={(e) => handleQueixaChange(idx, 'pior_momento_dia', e.target.value)}
+                      placeholder="Ex: Ao acordar, no fim da tarde, à noite..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-gray-600">Movimento que Piora a Dor</Label>
+                    <Input
+                      value={q.movimento_piora}
+                      onChange={(e) => handleQueixaChange(idx, 'movimento_piora', e.target.value)}
+                      placeholder="Elevação acima da cabeça, agachar..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-gray-600">O que Alivia a Dor</Label>
+                    <Input
+                      value={q.o_que_alivia}
+                      onChange={(e) => handleQueixaChange(idx, 'o_que_alivia', e.target.value)}
+                      placeholder="Gelo, repouso, calor, alongamento..."
+                      className="mt-1 h-9 rounded-xl bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-4 pt-1">
+                    <Label className="text-gray-600">
+                      Observações Gerais {idx === 0 && '(Detalhes, Histórico e Evolução das Dores)'}
+                    </Label>
+                    <Textarea
+                      rows={2}
+                      value={
+                        q.observacoes_gerais !== undefined
+                          ? q.observacoes_gerais
+                          : idx === 0
+                            ? anamnese.observacoes_gerais || ''
+                            : ''
+                      }
+                      onChange={(e) =>
+                        handleQueixaChange(idx, 'observacoes_gerais', e.target.value)
+                      }
+                      placeholder={
+                        idx === 0
+                          ? 'Descreva detalhes, histórico e evolução das dores, fatores associados e contexto clínico da queixa principal...'
+                          : 'Observações adicionais sobre esta queixa...'
+                      }
+                      className="mt-1 rounded-xl text-xs bg-white resize-y"
+                    />
                   </div>
                 </div>
-
-                <div className="sm:col-span-2">
-                  <Label className="text-gray-600">Pior Momento do Dia</Label>
-                  <Input
-                    value={q.pior_momento_dia}
-                    onChange={(e) => handleQueixaChange(idx, 'pior_momento_dia', e.target.value)}
-                    placeholder="Ex: Ao acordar, no fim da tarde, à noite..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-600">Movimento que Piora a Dor</Label>
-                  <Input
-                    value={q.movimento_piora}
-                    onChange={(e) => handleQueixaChange(idx, 'movimento_piora', e.target.value)}
-                    placeholder="Elevação acima da cabeça, agachar..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-600">O que Alivia a Dor</Label>
-                  <Input
-                    value={q.o_que_alivia}
-                    onChange={(e) => handleQueixaChange(idx, 'o_que_alivia', e.target.value)}
-                    placeholder="Gelo, repouso, calor, alongamento..."
-                    className="mt-1 h-9 rounded-xl bg-white"
-                  />
-                </div>
-
-                <div className="sm:col-span-2 lg:col-span-4 pt-1">
-                  <Label className="text-gray-600">
-                    Observações Gerais {idx === 0 && '(Detalhes, Histórico e Evolução das Dores)'}
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={
-                      q.observacoes_gerais !== undefined
-                        ? q.observacoes_gerais
-                        : idx === 0
-                          ? anamnese.observacoes_gerais || ''
-                          : ''
-                    }
-                    onChange={(e) => handleQueixaChange(idx, 'observacoes_gerais', e.target.value)}
-                    placeholder={
-                      idx === 0
-                        ? 'Descreva detalhes, histórico e evolução das dores, fatores associados e contexto clínico da queixa principal...'
-                        : 'Observações adicionais sobre esta queixa...'
-                    }
-                    className="mt-1 rounded-xl text-xs bg-white resize-y"
-                  />
-                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
