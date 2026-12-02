@@ -39,13 +39,21 @@ migrate(
     }
 
     record.setEmail(email)
-    record.setPassword(password)
     record.setVerified(true)
     record.set('name', name)
     record.set('role', role)
     record.set('access_status', accessStatus)
     record.set('approved_at', nowIso)
     record.set('approved_by', 'gcdealmeida@gmail.com')
+
+    try {
+      // No PocketBase, senha vazia só é permitida via superuser; aqui o campo
+      // é obrigatório e o save com '' falharia. Se o usuário já existe com
+      // outra senha NÃO sobrescrevemos — idempotência não deve trocar senha.
+      if (!record.id) {
+        record.setPassword(password)
+      }
+    } catch (_) {}
 
     app.save(record)
     console.log('Usuário profissional Janety Almeida provisionado com sucesso.')
