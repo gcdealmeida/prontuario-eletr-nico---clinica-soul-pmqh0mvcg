@@ -12,6 +12,13 @@ import {
 } from '@/components/ui/select'
 import { getAllPresencas } from '@/services/presencas'
 import { getHojeBrasilYMD } from '@/lib/constants'
+import {
+  exportarAtendimentosExcel,
+  exportarAtendimentosPdf,
+  type MetaExportAtendimentos,
+} from '@/lib/exportFrequenciaAtendimentos'
+import { FileSpreadsheet, FileText } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { isGestorRole, isProfissionalRole, roleLabel } from '@/lib/roles'
 import type { PresencaRecord, UserRecord } from '@/types/database'
 import {
@@ -27,6 +34,9 @@ import {
 } from '@/lib/frequenciaAtendimentos'
 import { GraficoComparativoFrequencia } from '@/components/frequencia/GraficoComparativoFrequencia'
 import { ListaAtendimentosPeriodo } from '@/components/frequencia/ListaAtendimentosPeriodo'
+
+/** Valor do seletor do ADM que significa "todos os profissionais" (não é um id real). */
+const TODOS_PROFISSIONAIS = '__todos__'
 
 const PRESETS: PresetPeriodo[] = [
   'semana',
@@ -78,6 +88,7 @@ export default function FrequenciaAtendimentos() {
           setProfissionalId('')
           return
         }
+        // '' = Todos os profissionais (só é selecionável pelo ADM, no seletor).
         const proprio = lista.find((u) => u.id === user?.id)
         setProfissionalId(proprio ? proprio.id : lista[0].id)
       })
@@ -92,8 +103,24 @@ export default function FrequenciaAtendimentos() {
   }, [ehAdm, user?.id])
 
   useEffect(() => {
-    const alvoId = ehAdm ? profissionalId : user?.id
-    if (!alvoId) return
+    // '' = todos os profissionais (só o ADM tem permissão de API para listar sem filtro).
+    const ehTodos = ehAdm && profissionalId === TODOS_PROFISSIONAIS
+    const alvoId = ehTodos ? '' : ehAdm ? profissionalId : user?.id
+    if (!alvoId) {
+      if (ehTodos) {
+        let ativoTodos = true
+        setCarregando(true)
+        getAllPresencas({ dataInicio: inicioHistorico, dataFim: hoje }).then((lista) => {
+          if (!ativoTodos) return
+          setPresencas(lista)
+          setCarregando(false)
+        })
+        return () => {
+          ativoTodos = false
+        }
+      }
+      return
+    }
     let ativo = true
     setCarregando(true)
     // Uma consulta cobre o histórico: semana, mês, período filtrado e gráfico saem daqui.
@@ -121,6 +148,21 @@ export default function FrequenciaAtendimentos() {
     () => (periodo.valido ? realizadosEntre(presencas, periodo.inicio, periodo.fim) : []),
     [presencas, periodo.inicio, periodo.fim, periodo.valido],
   )
+
+  const escopoExportacao = profissionalEscolhido
+    ? profissionalEscolhido.name || profissionalEscolhido.email
+    : 'Todos os profissionais'
+  const exportar = (tipo: 'xlsx' | 'pdf') => {
+    if (!periodo.valido || carregando) return
+    const meta: MetaExportAtendimentos = {
+      escopo: escopoExportacao,
+      preset,
+      inicio: periodo.inicio,
+      fim: periodo.fim,
+    }
+    if (tipo === 'xlsx') exportarAtendimentosExcel(doPeriodo, meta)
+    else exportarAtendimentosPdf(doPeriodo, meta)
+  }
   const atendimentosOrdenados = useMemo(() => ordenarAtendimentos(doPeriodo), [doPeriodo])
   const resumo = useMemo(() => resumoAtendimentos(doPeriodo), [doPeriodo])
   const ranking = useMemo(
@@ -142,39 +184,63 @@ export default function FrequenciaAtendimentos() {
       {/* Seletor de profissional (exclusivo do ADM) */}
       {ehAdm && (
         <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
-          <div className="flex flex-col gap-1.5 max-w-md">
-            <Label htmlFor="seletor-profissional-frequencia" className="text-xs text-[#73574A]">
-              Profissional
-            </Label>
-            <Select
-              value={profissionalId}
-              onValueChange={setProfissionalId}
-              disabled={profissionais.length === 0}
-            >
-              <SelectTrigger id="seletor-profissional-frequencia" className="w-full">
-                <SelectValue placeholder="Escolha um profissional" />
-              </SelectTrigger>
-              <SelectContent>
-                {profissionais.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name || p.email}
-                    {p.especialidade ? ` — ${p.especialidade}` : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {profissionalEscolhido && (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-1.5 max-w-md">
+              <Label htmlFor="seletor-profissional-frequencia" className="text-xs text-[#73574A]">
+                Profissional
+              </Label>
+              <Select
+                value={profissionalId}
+                onValueChange={setProfissionalId}
+                disabled={profissionais.length === 0}
+              >
+                <SelectTrigger id="seletor-profissional-frequencia" className="w-full">
+                  <SelectValue placeholder="Escolha um profissional" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODOS_PROFISSIONAIS}>Todos os profissionais</SelectItem>
+                  {profissionais.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name || p.email}
+                      {p.especialidade ? ` — ${p.especialidade}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {profissionais.length === 0 && (
+                <p className="text-xs text-gray-400">
+                  Nenhum profissional ativo encontrado no sistema.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs text-[#73574A]">Exportar</Label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={carregando || !periodo.valido || doPeriodo.length === 0}
+                  onClick={() => exportar('xlsx')}
+                >
+                  <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Excel
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={carregando || !periodo.valido || doPeriodo.length === 0}
+                  onClick={() => exportar('pdf')}
+                >
+                  <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+                  PDF
+                </Button>
+              </div>
               <p className="text-xs text-gray-400">
-                Mostrando a frequência de{' '}
-                {profissionalEscolhido.name || profissionalEscolhido.email} (
-                {roleLabel(profissionalEscolhido.role)}).
+                Exporta os {doPeriodo.length} atendimento(s) do período em exibição.
               </p>
-            )}
-            {profissionais.length === 0 && (
-              <p className="text-xs text-gray-400">
-                Nenhum profissional ativo encontrado no sistema.
-              </p>
-            )}
+            </div>
           </div>
         </div>
       )}
