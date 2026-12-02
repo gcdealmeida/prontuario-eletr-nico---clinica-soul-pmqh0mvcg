@@ -8,8 +8,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { ReguaEva } from '@/components/ReguaEva'
-import type { PacienteRecord } from '@/types/database'
-import { getInitials, formatCPF } from '@/lib/constants'
+import type { PacienteNomeItem } from '@/services/pacientesNomes'
+import { getInitials } from '@/lib/constants'
 import { SERVICOS_PRESENCA_PADRAO } from '@/lib/constants'
 import type { EvaDorItem, ModeloRegistroAtendimento } from '@/services/registrosAtendimento'
 
@@ -97,7 +97,11 @@ export function BlocoEva({
   )
 }
 
-/** Seletor de paciente com busca (mesmo padrão do ModalAcessoRapidoEvolucao) */
+/**
+ * Seletor de paciente com busca — lista aberta ao BANCO GERAL de pacientes.
+ * Recebe apenas { id, nome } (rota /api/clinica/pacientes-nomes) para registro
+ * de frequência/atendimento; nenhum dado clínico ou de contato é exibido aqui.
+ */
 export function SeletorPaciente({
   pacientes,
   loading,
@@ -106,13 +110,19 @@ export function SeletorPaciente({
   onSelect,
   navigatingId,
 }: {
-  pacientes: PacienteRecord[]
+  pacientes: PacienteNomeItem[]
   loading: boolean
   query: string
   onQueryChange: (q: string) => void
-  onSelect: (p: PacienteRecord) => void
+  onSelect: (p: PacienteNomeItem) => void
   navigatingId: string | null
 }) {
+  const term = query.trim().toLowerCase()
+  const filtrados = useMemo(
+    () => (term ? pacientes.filter((p) => p.nome?.toLowerCase().includes(term)) : pacientes),
+    [pacientes, term],
+  )
+
   return (
     <div className="space-y-2">
       <div className="relative">
@@ -120,7 +130,7 @@ export function SeletorPaciente({
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Buscar paciente por nome, CPF ou e-mail..."
+          placeholder="Buscar paciente pelo nome..."
           className="pl-4 h-10 text-xs sm:text-sm bg-white border-[#E9E1D2] rounded-xl focus:border-[#C9A46A] shadow-2xs"
         />
         {loading && (
@@ -131,16 +141,16 @@ export function SeletorPaciente({
         {loading && pacientes.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-xs text-gray-500">
             <Loader2 className="h-5 w-5 animate-spin text-[#C9A46A]" />
-            <span>Buscando pacientes...</span>
+            <span>Carregando pacientes...</span>
           </div>
-        ) : pacientes.length === 0 ? (
+        ) : filtrados.length === 0 ? (
           <div className="py-10 text-center space-y-1.5">
             <User className="h-8 w-8 text-gray-300 mx-auto" />
             <p className="text-xs font-semibold text-[#4A322A]">Nenhum paciente encontrado</p>
-            <p className="text-[11px] text-gray-400">Ajuste a busca ou cadastre o paciente.</p>
+            <p className="text-[11px] text-gray-400">Ajuste a busca pelo nome do paciente.</p>
           </div>
         ) : (
-          pacientes.map((p) => (
+          filtrados.map((p) => (
             <div
               key={p.id}
               onClick={() => onSelect(p)}
@@ -154,18 +164,9 @@ export function SeletorPaciente({
                 </Avatar>
                 <div className="min-w-0">
                   <p className="font-bold text-xs sm:text-sm text-[#33221C] truncate">{p.nome}</p>
-                  <p className="text-[11px] text-gray-400 font-mono truncate">
-                    {p.cpf ? `CPF: ${formatCPF(p.cpf)}` : p.email || 'Sem contato'}
-                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Badge
-                  variant="outline"
-                  className="text-[10px] hidden sm:inline-flex bg-white/70 text-gray-600 border-gray-200"
-                >
-                  {p.status}
-                </Badge>
                 <Button
                   size="sm"
                   disabled={navigatingId === p.id}

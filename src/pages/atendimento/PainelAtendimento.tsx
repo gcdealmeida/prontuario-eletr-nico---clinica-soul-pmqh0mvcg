@@ -19,7 +19,8 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
-import { getAllPacientes } from '@/services/pacientes'
+import { getPacienteById } from '@/services/pacientes'
+import { getPacientesNomes, type PacienteNomeItem } from '@/services/pacientesNomes'
 import { getPresencas } from '@/services/presencas'
 import { getEvolucoesByPaciente } from '@/services/evolucoes'
 import {
@@ -78,11 +79,11 @@ export default function PainelAtendimento() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  // ===== Seletor de paciente =====
-  const [pacientes, setPacientes] = useState<PacienteRecord[]>([])
+  // ===== Seletor de paciente (lista aberta ao banco geral: apenas id + nome) =====
+  const [pacientes, setPacientes] = useState<PacienteNomeItem[]>([])
   const [loadingPacientes, setLoadingPacientes] = useState(true)
   const [busca, setBusca] = useState('')
-  const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
+  const [paciente, setPaciente] = useState<PacienteNomeItem | null>(null)
 
   // ===== Form =====
   const [dados, setDados] = useState<DadosForm>({
@@ -100,42 +101,29 @@ export default function PainelAtendimento() {
   const set = <K extends keyof DadosForm>(key: K, valor: DadosForm[K]) =>
     setDados((d) => ({ ...d, [key]: valor }))
 
-  // Carrega pacientes (busca debounced)
+  // Carrega pacientes do BANCO GERAL (somente id + nome, via rota /api/clinica/pacientes-nomes).
+  // Lista aberta a todos os pacientes ativos para registro de frequência/atendimento —
+  // sem expor prontuários nem dados clínicos/contato (regras de `pacientes` intactas).
   useEffect(() => {
     let active = true
-    const timer = setTimeout(async () => {
+    ;(async () => {
       try {
         setLoadingPacientes(true)
-        const term = busca.trim()
-        const filter = term
-          ? `(nome ~ "${term}" || cpf ~ "${term}" || email ~ "${term}")`
-          : 'status = "Ativo"'
-        const res = await getAllPacientes()
-        const filtrados = term
-          ? res.filter((p) => {
-              const t = term.toLowerCase()
-              return (
-                p.nome?.toLowerCase().includes(t) ||
-                p.cpf?.toLowerCase().includes(t) ||
-                p.email?.toLowerCase().includes(t)
-              )
-            })
-          : res.filter((p) => p.status === 'Ativo')
+        const res = await getPacientesNomes()
         if (active) {
-          setPacientes(filtrados.slice(0, 30))
-          void filter
+          setPacientes(res)
         }
       } catch (err) {
-        console.warn('Erro ao listar pacientes:', err)
+        console.warn('Erro ao listar pacientes (nomes):', err)
+        if (active) setPacientes([])
       } finally {
         if (active) setLoadingPacientes(false)
       }
-    }, 250)
+    })()
     return () => {
       active = false
-      clearTimeout(timer)
     }
-  }, [busca])
+  }, [])
 
   // Paciente via querystring (?paciente=<id>)
   useEffect(() => {
