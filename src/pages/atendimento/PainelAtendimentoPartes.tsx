@@ -99,7 +99,7 @@ export function BlocoEva({
 
 /**
  * Seletor de paciente com busca — lista aberta ao BANCO GERAL de pacientes.
- * Recebe apenas { id, nome } (rota /api/clinica/pacientes-nomes) para registro
+ * Recebe apenas { id, nome } (rota /backend/v1/clinica/pacientes-nomes) para registro
  * de frequência/atendimento; nenhum dado clínico ou de contato é exibido aqui.
  */
 export function SeletorPaciente({

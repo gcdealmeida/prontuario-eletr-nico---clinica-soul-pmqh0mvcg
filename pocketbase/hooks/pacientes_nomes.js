@@ -1,5 +1,5 @@
 /**
- * Rota customizada: GET /api/clinica/pacientes-nomes
+ * Rota customizada: GET /backend/v1/clinica/pacientes-nomes
  *
  * Exposição MÍNIMA de dados: devolve SOMENTE { id, nome } de TODOS os pacientes
  * ativos do banco geral, para qualquer usuário autenticado da clínica com acesso
@@ -10,7 +10,7 @@
  *
  * Autorização: qualquer token válido da coleção users com access_status = approved.
  */
-routerAdd('GET', '/api/clinica/pacientes-nomes', (e) => {
+routerAdd('GET', '/backend/v1/clinica/pacientes-nomes', (e) => {
   const auth = e.requestInfo().auth
 
   if (!auth) {
@@ -21,7 +21,9 @@ routerAdd('GET', '/api/clinica/pacientes-nomes', (e) => {
   }
 
   try {
-    const registros = $app.findRecordsByFilter('pacientes', 'status = "Ativo"', 'nome', 0, 0)
+    // status é select com valores Ativo | Inativo | Pré-cadastro: cobre "Ativo"
+    // de forma robusta (case-insensitive), sem depender do valor exato.
+    const registros = $app.findRecordsByFilter('pacientes', "status ~ 'Ativo'", 'nome', 0, 0)
     const pacientes = []
     for (let i = 0; i < registros.length; i++) {
       pacientes.push({

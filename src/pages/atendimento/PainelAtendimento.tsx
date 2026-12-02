@@ -101,7 +101,7 @@ export default function PainelAtendimento() {
   const set = <K extends keyof DadosForm>(key: K, valor: DadosForm[K]) =>
     setDados((d) => ({ ...d, [key]: valor }))
 
-  // Carrega pacientes do BANCO GERAL (somente id + nome, via rota /api/clinica/pacientes-nomes).
+  // Carrega pacientes do BANCO GERAL (somente id + nome, via rota /backend/v1/clinica/pacientes-nomes).
   // Lista aberta a todos os pacientes ativos para registro de frequência/atendimento —
   // sem expor prontuários nem dados clínicos/contato (regras de `pacientes` intactas).
   useEffect(() => {
@@ -342,9 +342,6 @@ export default function PainelAtendimento() {
               <div className="flex items-center justify-between p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#33221C]">{paciente.nome}</p>
-                  <p className="text-[11px] text-gray-500">
-                    {paciente.cpf || paciente.email || '—'}
-                  </p>
                 </div>
                 <Button
                   variant="ghost"
