@@ -897,8 +897,8 @@ export default function Dashboard() {
         /* VISÃO ADMINISTRATIVA (isAdmin) — MANTÉM OS NÚMEROS GLOBAIS DA CLÍNICA    */
         /* ========================================================================= */
         <div className="space-y-8">
-          {/* 4 Stat Cards Row Administrativo */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* 5 Stat Cards Row Administrativo (inclui o card Frequência) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
             {/* Card 1: Pacientes Ativos Globais */}
             <div
               onClick={() => navigate('/pacientes')}
@@ -987,6 +987,9 @@ export default function Dashboard() {
               </div>
               <p className="text-xs text-gray-400 mt-1">Total de agendamentos registrados</p>
             </div>
+
+            {/* Card 5: Frequência (atendimentos realizados na clínica no mês) */}
+            <CardFrequenciaMes />
           </div>
 
           {/* Main Grid: Consultas de Hoje + Donut Especialidades */}

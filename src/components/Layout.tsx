@@ -129,8 +129,11 @@ export default function Layout() {
     ...(isGestor || isProfissional
       ? [{ name: 'Saúde & Bem-Estar', path: '/saude-bem-estar', icon: HeartPulse }]
       : []),
-    /* Frequência de Atendimentos: visão pessoal do profissional logado. */
-    ...(isProfissional ? [{ name: 'Frequência', path: '/frequencia', icon: Activity }] : []),
+    /* Frequência de Atendimentos: visão pessoal do profissional; o ADM também
+       acessa e escolhe qualquer profissional no seletor da própria página. */
+    ...(isProfissional || isAdmin
+      ? [{ name: 'Frequência', path: '/frequencia', icon: Activity }]
+      : []),
     ...(isGestor ? [{ name: 'Gestão', path: '/gestao', icon: Settings2 }] : []),
     { name: 'Guia de Uso', path: '/guia', icon: BookOpen },
   ]

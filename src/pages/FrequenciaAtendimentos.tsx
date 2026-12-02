@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
+import { listarUsuarios } from '@/services/gestao'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import {
@@ -11,7 +12,8 @@ import {
 } from '@/components/ui/select'
 import { getAllPresencas } from '@/services/presencas'
 import { getHojeBrasilYMD } from '@/lib/constants'
-import type { PresencaRecord } from '@/types/database'
+import { isGestorRole, isProfissionalRole, roleLabel } from '@/lib/roles'
+import type { PresencaRecord, UserRecord } from '@/types/database'
 import {
   contagemPorPessoa,
   ordenarAtendimentos,
@@ -39,9 +41,11 @@ const PRESETS: PresetPeriodo[] = [
 /** Meses de histórico carregados: cobre o gráfico comparativo (até 12 meses) e o mês anterior. */
 const MESES_HISTORICO = 13
 
-/** Frequência de Atendimentos do próprio profissional logado (presenças com profissional_id = usuário). */
+/** Frequência de Atendimentos: para o Profissional, os próprios atendimentos
+ *  (presenças com profissional_id = usuário); para o ADM, um seletor permite
+ *  escolher qualquer profissional e a área mostra a frequência dele. */
 export default function FrequenciaAtendimentos() {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const hoje = useMemo(() => getHojeBrasilYMD(), [])
   const inicioHistorico = useMemo(
     () => ymdAddMeses(ymdInicioMes(hoje), -(MESES_HISTORICO - 1)),
@@ -52,12 +56,48 @@ export default function FrequenciaAtendimentos() {
   const [preset, setPreset] = useState<PresetPeriodo>('30d')
   const [personalizado, setPersonalizado] = useState({ inicio: ymdInicioMes(hoje), fim: hoje })
 
+  // Profissionais ativos do sistema (só o ADM lista; para o Profissional fica vazio).
+  const [profissionais, setProfissionais] = useState<UserRecord[]>([])
+  const [profissionalId, setProfissionalId] = useState('')
+
+  const ehAdm = isAdmin || isGestorRole(user?.role)
+
+  // Padrão do seletor: se o ADM também for profissional, mostrar o dele; senão, o primeiro.
   useEffect(() => {
-    if (!user?.id) return
+    if (!ehAdm) return
+    let ativo = true
+    listarUsuarios()
+      .then((usuarios) => {
+        if (!ativo) return
+        const lista = usuarios.filter(
+          (u) =>
+            (isProfissionalRole(u.role) || isGestorRole(u.role)) && u.access_status !== 'suspended',
+        )
+        setProfissionais(lista)
+        if (!lista.length) {
+          setProfissionalId('')
+          return
+        }
+        const proprio = lista.find((u) => u.id === user?.id)
+        setProfissionalId(proprio ? proprio.id : lista[0].id)
+      })
+      .catch(() => {
+        if (!ativo) return
+        setProfissionais([])
+        setProfissionalId('')
+      })
+    return () => {
+      ativo = false
+    }
+  }, [ehAdm, user?.id])
+
+  useEffect(() => {
+    const alvoId = ehAdm ? profissionalId : user?.id
+    if (!alvoId) return
     let ativo = true
     setCarregando(true)
     // Uma consulta cobre o histórico: semana, mês, período filtrado e gráfico saem daqui.
-    getAllPresencas({ profissionalId: user.id, dataInicio: inicioHistorico, dataFim: hoje }).then(
+    getAllPresencas({ profissionalId: alvoId, dataInicio: inicioHistorico, dataFim: hoje }).then(
       (lista) => {
         if (!ativo) return
         setPresencas(lista)
@@ -67,7 +107,9 @@ export default function FrequenciaAtendimentos() {
     return () => {
       ativo = false
     }
-  }, [user?.id, inicioHistorico, hoje])
+  }, [ehAdm, profissionalId, user?.id, inicioHistorico, hoje])
+
+  const profissionalEscolhido = profissionais.find((p) => p.id === profissionalId)
 
   const semana = periodoFrequencia('semana', hoje, personalizado)
   const mes = periodoFrequencia('mes', hoje, personalizado)
@@ -91,9 +133,51 @@ export default function FrequenciaAtendimentos() {
       <header>
         <h1 className="text-2xl font-serif font-bold text-[#4A322A]">Frequência de Atendimentos</h1>
         <p className="text-sm text-[#73574A]">
-          Seus atendimentos realizados, por semana, mês e período.
+          {ehAdm
+            ? 'Frequência de qualquer profissional da clínica, por semana, mês e período.'
+            : 'Seus atendimentos realizados, por semana, mês e período.'}
         </p>
       </header>
+
+      {/* Seletor de profissional (exclusivo do ADM) */}
+      {ehAdm && (
+        <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
+          <div className="flex flex-col gap-1.5 max-w-md">
+            <Label htmlFor="seletor-profissional-frequencia" className="text-xs text-[#73574A]">
+              Profissional
+            </Label>
+            <Select
+              value={profissionalId}
+              onValueChange={setProfissionalId}
+              disabled={profissionais.length === 0}
+            >
+              <SelectTrigger id="seletor-profissional-frequencia" className="w-full">
+                <SelectValue placeholder="Escolha um profissional" />
+              </SelectTrigger>
+              <SelectContent>
+                {profissionais.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name || p.email}
+                    {p.especialidade ? ` — ${p.especialidade}` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {profissionalEscolhido && (
+              <p className="text-xs text-gray-400">
+                Mostrando a frequência de{' '}
+                {profissionalEscolhido.name || profissionalEscolhido.email} (
+                {roleLabel(profissionalEscolhido.role)}).
+              </p>
+            )}
+            {profissionais.length === 0 && (
+              <p className="text-xs text-gray-400">
+                Nenhum profissional ativo encontrado no sistema.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Estatísticas da semana e do mês */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

@@ -6,9 +6,11 @@ import { getAllPresencas } from '@/services/presencas'
 import { getHojeBrasilYMD } from '@/lib/constants'
 import { realizadosEntre, ymdInicioMes } from '@/lib/frequenciaAtendimentos'
 
-/** Cartão "Frequência" do Painel do Profissional: atendimentos realizados no mês. */
+/** Cartão "Frequência" do Painel: atendimentos realizados no mês — próprios
+ *  para o Profissional; totais da clínica para o ADM (que acompanha qualquer
+ *  profissional na página /frequencia). */
 export function CardFrequenciaMes() {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [total, setTotal] = useState<number | null>(null)
 
   useEffect(() => {
@@ -16,7 +18,8 @@ export function CardFrequenciaMes() {
     let ativo = true
     const hoje = getHojeBrasilYMD()
     getAllPresencas({
-      profissionalId: user.id,
+      // ADM (gestor ou master) lê todas as presenças; sem filtro de profissional.
+      ...(isAdmin ? {} : { profissionalId: user.id }),
       dataInicio: ymdInicioMes(hoje),
       dataFim: hoje,
     }).then((lista) => {
@@ -25,7 +28,7 @@ export function CardFrequenciaMes() {
     return () => {
       ativo = false
     }
-  }, [user?.id])
+  }, [user?.id, isAdmin])
 
   return (
     <Link
@@ -44,7 +47,11 @@ export function CardFrequenciaMes() {
         <span className="text-3xl font-bold font-serif text-[#4A322A]">{total ?? '—'}</span>
         <span className="text-xs text-[#3B5B7A] font-semibold">Atendimentos no mês →</span>
       </div>
-      <p className="text-xs text-gray-400 mt-1">Atendimentos realizados por você neste mês</p>
+      <p className="text-xs text-gray-400 mt-1">
+        {isAdmin
+          ? 'Atendimentos realizados na clínica neste mês'
+          : 'Atendimentos realizados por você neste mês'}
+      </p>
     </Link>
   )
 }
