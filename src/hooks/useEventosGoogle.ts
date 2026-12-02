@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { ConsultaRecord } from '@/types/database'
+import { listarEventosGoogle, estaConectado } from '@/lib/googleAgendaConnector'
+
+/**
+ * Compromissos da agenda Google do usuário logado, convertidos para o formato
+ * de consulta da grade da Agenda (badge "Google Agenda" + "Evento Externo").
+ * Somente leitura e SEM persistência: nada é gravado no banco de consultas.
+ */
+export function useEventosGoogle(currentDate: Date, viewMode: 'dia' | 'semana') {
+  const [eventos, setEventos] = useState<ConsultaRecord[]>([])
+  const [erro, setErro] = useState<string | null>(null)
+  const [carregando, setCarregando] = useState(false)
+
+  const carregar = useCallback(async () => {
+    setErro(null)
+    try {
+      if (!(await estaConectado())) {
+        setEventos([])
+        return
+      }
+      setCarregando(true)
+      const inicio = new Date(currentDate)
+      const fim = new Date(currentDate)
+      if (viewMode === 'semana') {
+        // Mesma semana (seg–dom) usada pela grade.
+        const day = inicio.getDay()
+        const diff = inicio.getDate() - day + (day === 0 ? -6 : 1)
+        inicio.setDate(diff)
+        inicio.setHours(0, 0, 0, 0)
+        fim.setTime(inicio.getTime())
+        fim.setDate(inicio.getDate() + 6)
+        fim.setHours(23, 59, 59, 999)
+      } else {
+        inicio.setHours(0, 0, 0, 0)
+        fim.setHours(23, 59, 59, 999)
+      }
+
+      const brutos = await listarEventosGoogle(inicio, fim)
+      setEventos(brutos.map((e) => converterEventoParaConsulta(e)))
+    } catch (e: unknown) {
+      setEventos([])
+      setErro(
+        e instanceof Error
+          ? e.message
+          : 'Não foi possível carregar seus compromissos do Google Agenda.',
+      )
+    } finally {
+      setCarregando(false)
+    }
+  }, [currentDate, viewMode])
+
+  useEffect(() => {
+    carregar()
+  }, [carregar])
+
+  return { eventos, erro, carregando, recarregar: carregar }
+}
+
+/** Converte um evento do Google para o formato que a grade da Agenda já renderiza. */
+function converterEventoParaConsulta(e: EventoGoogleAgenda): ConsultaRecord {
+  const duracaoMin = Math.max(1, Math.round((e.fim.getTime() - e.inicio.getTime()) / 60000))
+  const notas = [e.local, e.descricao].filter(Boolean).join(' • ') || undefined
+  return {
+    id: `google-${e.id}`,
+    paciente_id: '',
+    especialidade: 'Fisioterapia',
+    data_hora: e.inicio.toISOString(),
+    duracao_min: e.diaInteiro ? 45 : duracaoMin,
+    status: 'Agendada',
+    notas,
+    origem: 'google',
+    titulo_externo: e.titulo,
+    created: e.inicio.toISOString(),
+    updated: e.inicio.toISOString(),
+  }
+}

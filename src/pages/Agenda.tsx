@@ -26,8 +26,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getConsultas, updateConsulta } from '@/services/consultas'
+import { CartaoGoogleAgenda } from '@/components/CartaoGoogleAgenda'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
+import { useEventosGoogle } from '@/hooks/useEventosGoogle'
 import { ModalSincronizacaoIcs } from '@/components/ModalSincronizacaoIcs'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import type { ConsultaRecord, Especialidade, StatusConsulta } from '@/types/database'
 import { ESPECIALIDADE_COLORS, formatHoraPTBR, formatDataPTBR, getInitials } from '@/lib/constants'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -44,6 +47,14 @@ export default function Agenda() {
   const [novaConsultaOpen, setNovaConsultaOpen] = useState(false)
   const [sincronizacaoOpen, setSincronizacaoOpen] = useState(false)
   const [selectedConsulta, setSelectedConsulta] = useState<ConsultaRecord | null>(null)
+
+  // Compromissos do Google Agenda do usuário logado (somente leitura, sem persistir).
+  const {
+    eventos: eventosGoogle,
+    erro: erroGoogle,
+    carregando: carregandoGoogle,
+    recarregar: recarregarGoogle,
+  } = useEventosGoogle(currentDate, viewMode)
 
   const fetchConsultasData = async (dateForRange: Date = currentDate) => {
     try {
@@ -131,6 +142,11 @@ export default function Agenda() {
   }
 
   const consultasDoDia = consultas.filter((c) => {
+    const cDate = new Date(c.data_hora)
+    return isSameDay(cDate, currentDate)
+  })
+
+  const eventosGoogleDoDia = eventosGoogle.filter((c) => {
     const cDate = new Date(c.data_hora)
     return isSameDay(cDate, currentDate)
   })
@@ -264,13 +280,27 @@ export default function Agenda() {
         </div>
       </div>
 
+      {/* Cartão Integração Google Agenda (conexão da conta do PRÓPRIO usuário) */}
+      <CartaoGoogleAgenda aoMudarConexao={recarregarGoogle} />
+
+      {/* Erro/aviso da integração Google */}
+      {erroGoogle && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{erroGoogle}</span>
+        </div>
+      )}
+
       {/* VIEW: DIA */}
       {viewMode === 'dia' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
             <div>
               <h3 className="text-lg font-bold text-gray-900">
-                Horários do Dia ({consultasDoDia.length} consultas)
+                Horários do Dia ({consultasDoDia.length + eventosGoogleDoDia.length} consultas)
               </h3>
               <p className="text-xs text-gray-400">
                 Clique na consulta para ver detalhes, alterar status ou iniciar a avaliação.
@@ -278,7 +308,7 @@ export default function Agenda() {
             </div>
           </div>
 
-          {consultasDoDia.length === 0 ? (
+          {consultasDoDia.length === 0 && eventosGoogleDoDia.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
               <CalendarIcon className="h-10 w-10 text-gray-300 mx-auto mb-2" />
               <h4 className="text-sm font-bold text-gray-800">Nenhum agendamento para este dia</h4>
@@ -295,6 +325,59 @@ export default function Agenda() {
             </div>
           ) : (
             <div className="space-y-3">
+              {carregandoGoogle && (
+                <div className="flex items-center gap-2 p-4 rounded-2xl border border-[#E3C89A] bg-[#FAF5EE]/60 text-xs text-[#73574A]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#8C6527]" aria-hidden="true" />
+                  Buscando compromissos do seu Google Agenda…
+                </div>
+              )}
+              {eventosGoogleDoDia.map((c) => {
+                const espStyle =
+                  ESPECIALIDADE_COLORS[c.especialidade] || ESPECIALIDADE_COLORS.Fisioterapia
+                const pacNome = c.titulo_externo || 'Compromisso Google Agenda'
+
+                return (
+                  <div
+                    key={c.id}
+                    className="p-4 rounded-2xl border border-[#E3C89A] bg-[#FAF5EE]/70 hover:bg-[#FAF5EE] shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start sm:items-center gap-4">
+                      <div className="flex flex-col items-center justify-center px-3.5 py-2 rounded-xl border border-[#E3C89A] bg-[#FAF4EA] text-[#8C6527] font-bold text-sm min-w-[75px]">
+                        <CalendarIcon
+                          className="h-3.5 w-3.5 text-[#8C6527] mb-1"
+                          aria-hidden="true"
+                        />
+                        {formatHoraPTBR(c.data_hora)}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-bold text-base text-[#4A322A]">{pacNome}</h4>
+                          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FAF4EA] to-[#F3EAD9] text-[#8C6527] border border-[#E3C89A] flex items-center gap-1 shadow-2xs">
+                            <CalendarIcon className="h-3 w-3 text-[#8C6527]" aria-hidden="true" />
+                            Google Agenda
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
+                          <span>Duração: {c.duracao_min || 45} min</span>
+                          {c.notas && (
+                            <span className="text-[#73574A] italic line-clamp-1 max-w-md">
+                              • {c.notas}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 self-end md:self-auto">
+                      <span className="text-[11px] font-medium text-[#8C6527] bg-white px-3 py-1.5 rounded-xl border border-[#E3C89A]/60 shadow-2xs">
+                        Evento Externo (Somente Leitura)
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
               {consultasDoDia.map((c) => {
                 const isGoogle = c.origem === 'google'
                 const espStyle =
@@ -478,7 +561,10 @@ export default function Agenda() {
                         Livre
                       </span>
                     ) : (
-                      dayConsultas.map((c) => {
+                      [
+                        ...dayConsultas,
+                        ...eventosGoogle.filter((g) => isSameDay(new Date(g.data_hora), dayDate)),
+                      ].map((c) => {
                         const isGoogle = c.origem === 'google'
                         const espStyle =
                           ESPECIALIDADE_COLORS[c.especialidade] || ESPECIALIDADE_COLORS.Fisioterapia

@@ -15,13 +15,17 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Chamado quando o status passa a ser 'connected' (inclusive ao carregar a página já conectado). */
+  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
+  const avisouConectado = useRef(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
@@ -32,6 +36,7 @@ export function ConnectorButton({
     // disabled until this one's arrives) so a click can't act on stale state.
     setStatus(null)
     setError(null)
+    avisouConectado.current = false
     listConnectors()
       .then((all) => {
         if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
@@ -64,6 +69,15 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
+  // Avisa que a conta está conectada (uma vez por montagem / troca de toolkit).
+  useEffect(() => {
+    if (status === 'connected' && !avisouConectado.current) {
+      avisouConectado.current = true
+      onConnected?.()
+    }
+    if (status !== 'connected') avisouConectado.current = false
+  }, [status, onConnected])
+
   const onClick = async () => {
     setBusy(true)
     setError(null)
@@ -72,8 +86,11 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
+        avisouConectado.current = false
       } else {
         await connect(toolkit)
+        // A troca de aba para o consentimento dispara focus/refresh, que
+        // atualiza o status e dispara onConnected.
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
