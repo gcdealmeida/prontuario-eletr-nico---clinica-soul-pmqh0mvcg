@@ -129,6 +129,8 @@ export default function Layout() {
     ...(isGestor || isProfissional
       ? [{ name: 'Saúde & Bem-Estar', path: '/saude-bem-estar', icon: HeartPulse }]
       : []),
+    /* Frequência de Atendimentos: visão pessoal do profissional logado. */
+    ...(isProfissional ? [{ name: 'Frequência', path: '/frequencia', icon: Activity }] : []),
     ...(isGestor ? [{ name: 'Gestão', path: '/gestao', icon: Settings2 }] : []),
     { name: 'Guia de Uso', path: '/guia', icon: BookOpen },
   ]
@@ -139,6 +141,7 @@ export default function Layout() {
     if (path.startsWith('/pacientes/') && path !== '/pacientes') return 'Prontuário do Paciente'
     if (path.startsWith('/pacientes')) return 'Pacientes'
     if (path.startsWith('/agenda')) return 'Agenda de Consultas'
+    if (path.startsWith('/frequencia')) return 'Frequência de Atendimentos'
     // /presencas continua existindo como fachada (visão do profissional);
     // o título se mantém para ela e para /gestao?tab=presencas.
     if (path.startsWith('/presencas')) return 'Presença / Confirmação de Atendimentos'

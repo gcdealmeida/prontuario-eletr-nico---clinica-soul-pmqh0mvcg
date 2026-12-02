@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
+import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { getAllPresencas } from '@/services/presencas'
+import { getHojeBrasilYMD } from '@/lib/constants'
+import type { PresencaRecord } from '@/types/database'
+import {
+  contagemPorPessoa,
+  ordenarAtendimentos,
+  periodoFrequencia,
+  realizadosEntre,
+  resumoAtendimentos,
+  ROTULOS_PERIODO,
+  ymdAddMeses,
+  ymdInicioMes,
+  type PresetPeriodo,
+} from '@/lib/frequenciaAtendimentos'
+import { GraficoComparativoFrequencia } from '@/components/frequencia/GraficoComparativoFrequencia'
+import { ListaAtendimentosPeriodo } from '@/components/frequencia/ListaAtendimentosPeriodo'
+
+const PRESETS: PresetPeriodo[] = [
+  'semana',
+  'mes',
+  'mes_anterior',
+  '7d',
+  '30d',
+  '90d',
+  'personalizado',
+]
+
+/** Meses de histórico carregados: cobre o gráfico comparativo (até 12 meses) e o mês anterior. */
+const MESES_HISTORICO = 13
+
+/** Frequência de Atendimentos do próprio profissional logado (presenças com profissional_id = usuário). */
+export default function FrequenciaAtendimentos() {
+  const { user } = useAuth()
+  const hoje = useMemo(() => getHojeBrasilYMD(), [])
+  const inicioHistorico = useMemo(
+    () => ymdAddMeses(ymdInicioMes(hoje), -(MESES_HISTORICO - 1)),
+    [hoje],
+  )
+  const [presencas, setPresencas] = useState<PresencaRecord[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [preset, setPreset] = useState<PresetPeriodo>('30d')
+  const [personalizado, setPersonalizado] = useState({ inicio: ymdInicioMes(hoje), fim: hoje })
+
+  useEffect(() => {
+    if (!user?.id) return
+    let ativo = true
+    setCarregando(true)
+    // Uma consulta cobre o histórico: semana, mês, período filtrado e gráfico saem daqui.
+    getAllPresencas({ profissionalId: user.id, dataInicio: inicioHistorico, dataFim: hoje }).then(
+      (lista) => {
+        if (!ativo) return
+        setPresencas(lista)
+        setCarregando(false)
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [user?.id, inicioHistorico, hoje])
+
+  const semana = periodoFrequencia('semana', hoje, personalizado)
+  const mes = periodoFrequencia('mes', hoje, personalizado)
+  const totalSemana = realizadosEntre(presencas, semana.inicio, semana.fim).length
+  const totalMes = realizadosEntre(presencas, mes.inicio, mes.fim).length
+
+  const periodo = periodoFrequencia(preset, hoje, personalizado)
+  const doPeriodo = useMemo(
+    () => (periodo.valido ? realizadosEntre(presencas, periodo.inicio, periodo.fim) : []),
+    [presencas, periodo.inicio, periodo.fim, periodo.valido],
+  )
+  const atendimentosOrdenados = useMemo(() => ordenarAtendimentos(doPeriodo), [doPeriodo])
+  const resumo = useMemo(() => resumoAtendimentos(doPeriodo), [doPeriodo])
+  const ranking = useMemo(
+    () => (preset === 'mes' ? contagemPorPessoa(doPeriodo) : null),
+    [preset, doPeriodo],
+  )
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <h1 className="text-2xl font-serif font-bold text-[#4A322A]">Frequência de Atendimentos</h1>
+        <p className="text-sm text-[#73574A]">
+          Seus atendimentos realizados, por semana, mês e período.
+        </p>
+      </header>
+
+      {/* Estatísticas da semana e do mês */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#73574A]">
+            Atendimentos na semana
+          </span>
+          <p className="mt-3 text-3xl font-bold font-serif text-[#4A322A]" aria-live="polite">
+            {carregando ? '—' : totalSemana}
+          </p>
+          <p className="text-xs text-gray-400 mt-1">Desde segunda-feira até hoje</p>
+        </div>
+        <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#73574A]">
+            Atendimentos no mês
+          </span>
+          <p className="mt-3 text-3xl font-bold font-serif text-[#4A322A]" aria-live="polite">
+            {carregando ? '—' : totalMes}
+          </p>
+          <p className="text-xs text-gray-400 mt-1">Desde o dia 1 até hoje</p>
+        </div>
+      </div>
+
+      {/* Período escolhido pelo profissional */}
+      <section
+        aria-labelledby="titulo-periodo-frequencia"
+        className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <h2
+            id="titulo-periodo-frequencia"
+            className="text-lg font-serif font-bold text-[#4A322A]"
+          >
+            Atendimentos do período
+          </h2>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="periodo-frequencia" className="text-xs text-[#73574A]">
+              Mostrar
+            </Label>
+            <Select value={preset} onValueChange={(v) => setPreset(v as PresetPeriodo)}>
+              <SelectTrigger id="periodo-frequencia" className="w-[220px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESETS.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {ROTULOS_PERIODO[p]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {preset === 'personalizado' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="inicio-personalizado-frequencia" className="text-xs text-[#73574A]">
+                Data inicial
+              </Label>
+              <Input
+                id="inicio-personalizado-frequencia"
+                type="date"
+                autoComplete="off"
+                min={inicioHistorico}
+                max={hoje}
+                value={personalizado.inicio}
+                onChange={(e) => setPersonalizado((s) => ({ ...s, inicio: e.target.value }))}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="fim-personalizado-frequencia" className="text-xs text-[#73574A]">
+                Data final
+              </Label>
+              <Input
+                id="fim-personalizado-frequencia"
+                type="date"
+                autoComplete="off"
+                min={inicioHistorico}
+                max={hoje}
+                value={personalizado.fim}
+                onChange={(e) => setPersonalizado((s) => ({ ...s, fim: e.target.value }))}
+              />
+            </div>
+            {!periodo.valido && (
+              <p role="alert" className="sm:col-span-2 text-sm text-red-700">
+                A data inicial deve ser anterior ou igual à data final.
+              </p>
+            )}
+          </div>
+        )}
+
+        <p className="text-sm text-[#4A322A]">
+          <span className="font-bold font-serif text-2xl mr-2">
+            {carregando ? '—' : doPeriodo.length}
+          </span>
+          atendimento(s) em {ROTULOS_PERIODO[preset].toLowerCase()}
+        </p>
+
+        {carregando ? (
+          <p className="text-sm text-[#73574A]">Carregando atendimentos…</p>
+        ) : (
+          <ListaAtendimentosPeriodo
+            atendimentos={atendimentosOrdenados}
+            resumo={resumo}
+            ranking={ranking}
+          />
+        )}
+      </section>
+
+      {/* Comparativo mês a mês com insight automático */}
+      {!carregando && <GraficoComparativoFrequencia presencas={presencas} hoje={hoje} />}
+    </div>
+  )
+}

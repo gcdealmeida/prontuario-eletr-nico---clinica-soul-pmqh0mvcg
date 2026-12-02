@@ -26,6 +26,7 @@ import {
 import { TopbarBuscaPaciente } from '@/components/TopbarBuscaPaciente'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts'
 import { Button } from '@/components/ui/button'
+import { CardFrequenciaMes } from '@/components/frequencia/CardFrequenciaMes'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
@@ -511,7 +512,7 @@ export default function Dashboard() {
       {!isAdmin ? (
         <div className="space-y-8">
           {/* 4 Cards de Métricas Pessoais do Profissional */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-5">
             {/* Card 1: Minhas Consultas Hoje */}
             <div
               onClick={() => navigate('/agenda')}
@@ -601,6 +602,9 @@ export default function Dashboard() {
               </div>
               <p className="text-xs text-gray-400 mt-1">Avaliações completas no seu nome</p>
             </div>
+
+            {/* Card 5: Frequência (atendimentos realizados no mês) */}
+            <CardFrequenciaMes />
           </div>
 
           {/* Destaque: Próximo Atendimento do Dia */}
