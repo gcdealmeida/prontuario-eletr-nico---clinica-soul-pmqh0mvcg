@@ -59,6 +59,28 @@ import { ESPECIALIDADE_COLORS, formatDataHoraPTBR } from '@/lib/constants'
 import { FormFisioterapia } from '@/components/fisioterapia/FormFisioterapia'
 import { FormPersonal } from '@/components/personal/FormPersonal'
 
+/**
+ * Traduz erros de validação crus do backend (ex.: "must be more than 5000
+ * character(s)") para mensagens compreensíveis em português, sem expor o
+ * texto técnico original ao usuário.
+ */
+function traduzirErroSalvamento(msgBruta: string): string {
+  const msg = (msgBruta || '').toLowerCase()
+  if (!msg) {
+    return 'Verifique os dados do prontuário e tente novamente. Se persistir, contate o suporte.'
+  }
+  if (msg.includes('character') || msg.includes('caracter')) {
+    return 'Um dos campos de texto do prontuário excedeu o tamanho permitido pelo servidor. Tente reduzir o texto mais extenso ou contate o suporte.'
+  }
+  if (msg.includes('required') || msg.includes('obrigat')) {
+    return 'Existem campos obrigatórios não preenchidos. Revise o formulário e complete o que falta antes de salvar.'
+  }
+  if (msg.includes('validation_not_null') || msg.includes('invalid value')) {
+    return 'Há valores inválidos em um ou mais campos. Revise o formulário e tente novamente.'
+  }
+  return 'Não foi possível gravar o prontuário no servidor. Verifique os dados e tente novamente; se o problema persistir, contate o suporte.'
+}
+
 export default function NovaAvaliacao() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -959,7 +981,7 @@ export default function NovaAvaliacao() {
       navigate(`/prontuarios/${savedRecordId}?esp=${encodeURIComponent(selectedEspecialidade)}`)
     } catch (err: any) {
       console.error('Erro salvando avaliação:', err)
-      const userMessage = getErrorMessage(err)
+      const userMessage = traduzirErroSalvamento(getErrorMessage(err))
       toast({
         title: 'Não foi possível salvar a avaliação',
         description: userMessage,
