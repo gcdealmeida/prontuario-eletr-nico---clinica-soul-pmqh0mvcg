@@ -39,7 +39,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useToast } from '@/hooks/use-toast'
 
 export default function Dashboard() {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isProfissional } = useAuth()
   const navigate = useNavigate()
 
   const [loading, setLoading] = useState(true)
@@ -332,7 +332,9 @@ export default function Dashboard() {
           <p className="text-xs sm:text-sm text-[#73574A] capitalize mt-0.5">
             {isAdmin
               ? `Hoje, ${hojePtBr}`
-              : `Confira suas consultas agendadas para hoje e seus pacientes em acompanhamento.`}
+              : isProfissional
+                ? 'Fico feliz que esteja aqui conosco, nesse espaço você terá acesso aos seus clientes, evoluções, prontuários, frequência, e acompanhamento do app SOUL HTR'
+                : `Confira suas consultas agendadas para hoje e seus pacientes em acompanhamento.`}
           </p>
         </div>
 
