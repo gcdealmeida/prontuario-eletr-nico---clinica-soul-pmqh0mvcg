@@ -33,7 +33,15 @@ export async function getEstadoConexaoGoogle(): Promise<EstadoConexaoGoogle> {
   if (!estado || estado.status !== 'connected') return { conectado: false }
 
   try {
-    const res = await execute('GOOGLECALENDAR_GET_CURRENT_USER', {})
+    // Nenhum tool do toolkit devolve o e-mail da conta; procuramos o e-mail do
+    // organizador em um evento qualquer da agenda primária para exibi-lo.
+    const res = await execute('GOOGLECALENDAR_EVENTS_LIST', {
+      calendarId: 'primary',
+      timeMin: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
+      timeMax: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      maxResults: 1,
+      singleEvents: true,
+    })
     if (res.successful) {
       const email = procurarEmail(res.data, 0)
       if (email) return { conectado: true, email }
@@ -44,15 +52,20 @@ export async function getEstadoConexaoGoogle(): Promise<EstadoConexaoGoogle> {
   return { conectado: true }
 }
 
-/** Atalho para saber se vale espelhar um agendamento no Google. */
+/** Atalho barato (sem chamada ao Google) para saber se há conta conectada. */
 export async function estaConectado(): Promise<boolean> {
   try {
-    return (await getEstadoConexaoGoogle()).conectado
+    const estados = await listConnectors()
+    return estados.some((c) => c.toolkit === TOOLKIT_GOOGLE_CALENDAR && c.status === 'connected')
   } catch {
     return false
   }
 }
 
+/**
+ * Procura um endereço de e-mail em uma resposta aninhada do conector
+ * (ex.: organizer de um evento), respeitando uma profundidade máxima.
+ */
 function procurarEmail(valor: unknown, depth: number): string | undefined {
   if (depth > 4) return undefined
   if (typeof valor === 'string') {
@@ -90,6 +103,7 @@ export async function listarEventosGoogle(inicio: Date, fim: Date): Promise<Even
     singleEvents: true,
     orderBy: 'startTime',
     maxResults: 250,
+    timeZone: 'America/Sao_Paulo',
   })
   if (!res.successful) throw new Error(mensagemAmigavel(res.error))
 
@@ -119,6 +133,10 @@ export async function criarEventoGoogle(evento: {
     end_datetime: evento.fim.toISOString(),
     send_updates: 'none',
     extended_properties: { private: { origem_app: MARCA_ORIGEM_APP } },
+    event_duration_minutes: Math.max(
+      5,
+      Math.round((evento.fim.getTime() - evento.inicio.getTime()) / 60000),
+    ),
   })
   if (!res.successful) throw new Error(mensagemAmigavel(res.error))
 

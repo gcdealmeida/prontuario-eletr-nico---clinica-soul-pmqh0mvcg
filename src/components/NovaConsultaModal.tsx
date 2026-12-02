@@ -20,6 +20,7 @@ import {
 import { getAllPacientes } from '@/services/pacientes'
 import { createConsulta } from '@/services/consultas'
 import { createTimelineEvent } from '@/services/avaliacoes'
+import { espelharConsultaNoGoogle } from '@/lib/googleAgendaConnector'
 import type { PacienteRecord, Especialidade } from '@/types/database'
 import { useToast } from '@/hooks/use-toast'
 import { Calendar, Clock, Loader2, User } from 'lucide-react'
@@ -112,6 +113,20 @@ export function NovaConsultaModal({
         notas,
       })
 
+      const paciente = pacientes.find((p) => p.id === pacienteId)
+      const tituloConsulta = paciente?.nome
+        ? `${paciente.nome} · ${especialidade}`
+        : `Consulta de ${especialidade}`
+
+      // Espelho no Google Agenda do usuário logado. NUNCA bloqueia o fluxo:
+      // sem conta conectada é silencioso; falha vira apenas um aviso discreto.
+      const espelho = await espelharConsultaNoGoogle({
+        titulo: tituloConsulta,
+        descricao: notas || undefined,
+        inicio: new Date(dataHoraIso),
+        fim: new Date(new Date(dataHoraIso).getTime() + parseInt(duracao, 10) * 60000),
+      })
+
       // Add timeline event
       await createTimelineEvent({
         paciente_id: pacienteId,
@@ -124,8 +139,18 @@ export function NovaConsultaModal({
 
       toast({
         title: 'Consulta agendada!',
-        description: 'A consulta foi cadastrada com sucesso na agenda.',
+        description:
+          espelho.ok === true
+            ? 'A consulta foi cadastrada e copiada para o seu Google Agenda.'
+            : 'A consulta foi cadastrada com sucesso na agenda.',
       })
+      if (espelho.erro) {
+        toast({
+          title: 'Não foi possível copiar para o Google Agenda',
+          description: espelho.erro,
+          variant: 'destructive',
+        })
+      }
 
       onOpenChange(false)
       if (onSuccess) onSuccess()

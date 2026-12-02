@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { EventoGoogleAgenda } from '@/lib/googleAgendaConnector'
 import type { ConsultaRecord } from '@/types/database'
 import { listarEventosGoogle, estaConectado } from '@/lib/googleAgendaConnector'
 
