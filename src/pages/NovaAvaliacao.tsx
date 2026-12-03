@@ -141,7 +141,7 @@ export default function NovaAvaliacao() {
       setIsFormDirty(true)
     }
     if (erros.length > 0) {
-      avisoAvisoFalhaAnexos(erros)
+      avisoFalhaAnexos(erros)
     }
   }
 
@@ -1404,28 +1404,44 @@ export default function NovaAvaliacao() {
 
           {/* Se for Fisioterapia: Renderizar estrutura completa clínica */}
           {selectedEspecialidade === 'Fisioterapia' ? (
-            <FormFisioterapia
-              formData={formData}
-              onChange={handleFieldChange}
-              onSave={handleSaveEvaluation}
-              submitting={submitting}
-              paciente={selectedPaciente}
-              existingRecordId={activeRecordId || editId}
-              etapaAtual={etapaFisio}
-              onEtapaChange={handleEtapaFisioChange}
-            />
+            <div className="space-y-6">
+              <FormFisioterapia
+                formData={formData}
+                onChange={handleFieldChange}
+                onSave={handleSaveEvaluation}
+                submitting={submitting}
+                paciente={selectedPaciente}
+                existingRecordId={activeRecordId || editId}
+                etapaAtual={etapaFisio}
+                onEtapaChange={handleEtapaFisioChange}
+              />
+              <SecaoAnexos
+                anexos={anexosProntuario}
+                onAnexosAdicionados={handleAnexosAdicionados}
+                onRemover={handleRemoverAnexo}
+                disabled={submitting || savingRascunho}
+              />
+            </div>
           ) : selectedEspecialidade === 'Personal' ? (
             /* Formulário da Avaliação Física do PHYSICAL TEST para Personal */
-            <FormPersonal
-              formData={formData}
-              onChange={handleFieldChange}
-              onSave={handleSaveEvaluation}
-              submitting={submitting}
-              paciente={selectedPaciente}
-              existingRecordId={activeRecordId || editId}
-              etapaAtual={etapaPersonal}
-              onEtapaChange={handleEtapaPersonalChange}
-            />
+            <div className="space-y-6">
+              <FormPersonal
+                formData={formData}
+                onChange={handleFieldChange}
+                onSave={handleSaveEvaluation}
+                submitting={submitting}
+                paciente={selectedPaciente}
+                existingRecordId={activeRecordId || editId}
+                etapaAtual={etapaPersonal}
+                onEtapaChange={handleEtapaPersonalChange}
+              />
+              <SecaoAnexos
+                anexos={anexosProntuario}
+                onAnexosAdicionados={handleAnexosAdicionados}
+                onRemover={handleRemoverAnexo}
+                disabled={submitting || savingRascunho}
+              />
+            </div>
           ) : (
             /* Formulário padrão para outras especialidades (Nutrição, Médico) */
             <div className="space-y-6">

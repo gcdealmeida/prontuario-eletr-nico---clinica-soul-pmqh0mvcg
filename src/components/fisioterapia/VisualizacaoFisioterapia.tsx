@@ -18,6 +18,8 @@ import {
   isMovimentoColunaLinhaMedia,
 } from '@/lib/fisioterapiaModel'
 import { getFileUrl } from '@/services/avaliacoes'
+import { ListaAnexosLeitura } from '@/components/prontuario/ListaAnexosLeitura'
+import { normalizarAnexos } from '@/services/anexos'
 import { SecaoIdentificacaoEditavel } from './SecaoIdentificacaoEditavel'
 import { TabelaDinamometria } from './TabelaDinamometria'
 import { TextoForcaFormatado } from './TextoForcaFormatado'
@@ -67,6 +69,7 @@ export const VisualizacaoFisioterapia: React.FC<VisualizacaoFisioterapiaProps> =
   )
   const comp: SecoesComplementaresFisio | undefined = avaliacao.secoes_complementares
   const planoSemanal: PlanoSemanalItem[] = avaliacao.plano_semanal_detalhado || []
+  const anexosProntuario = normalizarAnexos(avaliacao.anexos)
 
   return (
     <div className="space-y-8 print:space-y-6">
@@ -1571,6 +1574,13 @@ export const VisualizacaoFisioterapia: React.FC<VisualizacaoFisioterapiaProps> =
                 </div>
               )}
           </div>
+        </div>
+      )}
+
+      {/* Anexos do prontuário (abrir/baixar) — oculto na impressão */}
+      {anexosProntuario.length > 0 && (
+        <div className="print:hidden">
+          <ListaAnexosLeitura anexosBrutos={anexosProntuario} />
         </div>
       )}
     </div>

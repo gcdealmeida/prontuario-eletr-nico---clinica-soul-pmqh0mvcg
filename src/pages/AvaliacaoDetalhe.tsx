@@ -30,6 +30,8 @@ import { SecaoEvolucoes } from '@/components/SecaoEvolucoes'
 import { ModalAlertaReavaliacao } from '@/components/ModalAlertaReavaliacao'
 import { ModalRelatorioIa } from '@/components/ModalRelatorioIa'
 import { ModalResumoEvolucaoIa } from '@/components/ModalResumoEvolucaoIa'
+import { ListaAnexosLeitura } from '@/components/prontuario/ListaAnexosLeitura'
+import { normalizarAnexos } from '@/services/anexos'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,6 +67,7 @@ export default function AvaliacaoDetalhe() {
   >('tudo')
   const [preparandoImpressao, setPreparandoImpressao] = useState(false)
   const printTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [anexosProntuario, setAnexosProntuario] = useState<ReturnType<typeof normalizarAnexos>>([])
 
   useEffect(() => {
     if (tabParam && (tabParam === 'avaliacao' || tabParam === 'evolucoes')) {
@@ -79,6 +82,7 @@ export default function AvaliacaoDetalhe() {
     getAvaliacaoById(col, id)
       .then((res) => {
         setAvaliacao(res)
+        setAnexosProntuario(normalizarAnexos(res?.anexos))
         if (res?.paciente_id) {
           getEvolucoesByPaciente(res.paciente_id)
             .then((evos) => {
@@ -661,6 +665,14 @@ export default function AvaliacaoDetalhe() {
               <span className="text-[10px] text-gray-400">Assinatura Digital SOUL Clínica</span>
             </div>
           </div>
+
+          {/* ANEXOS DO PRONTUÁRIO — lista de leitura: abrir / baixar (sem remover aqui;
+              a remoção fica no modo de edição em /prontuarios/novo?edit=...) */}
+          {anexosProntuario.length > 0 && (
+            <div className="print:hidden">
+              <ListaAnexosLeitura anexosBrutos={anexosProntuario} />
+            </div>
+          )}
 
           {/* VERSÃO DE IMPRESSÃO DIRETA CASO O USUÁRIO USE CTRL+P SEM O BOTÃO */}
           <div className="hidden print:block">

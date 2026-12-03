@@ -1,5 +1,15 @@
 export type Especialidade = 'Fisioterapia' | 'Personal' | 'Nutrição' | 'Médico'
 
+/** Item do campo JSON `anexos` das avaliações (migration 0079) — data URL. */
+export interface AnexoProntuarioItem {
+  id: string
+  nome: string
+  tipo: string
+  tamanho: number
+  data: string
+  arquivo_base64: string
+}
+
 export type StatusPaciente = 'Ativo' | 'Inativo' | 'Pré-cadastro'
 
 export type StatusConsulta = 'Agendada' | 'Confirmada' | 'Concluída' | 'Cancelada'
@@ -599,6 +609,8 @@ export interface AvaliacaoFisioterapiaRecord {
   anexos_exames?: string[]
   anexos_dinamometro?: string[]
   resumos_anexos?: Record<string, ResumoAnexoIaItem>
+  /** Anexos de arquivos do prontuário (migration 0079) — data URLs. */
+  anexos?: AnexoProntuarioItem[]
   dados_importados_planilha?: {
     arquivo_origem?: string
     importado_em?: string
@@ -636,6 +648,8 @@ export interface AvaliacaoPersonalRecord {
   circ_abdomen?: number
   circ_quadril?: number
   flexibilidade_sit_reach?: number
+  /** Anexos de arquivos do prontuário (migration 0079) — data URLs. */
+  anexos?: AnexoProntuarioItem[]
   teste_1rm?: string
   vo2max?: number
   resistencia_muscular?: string

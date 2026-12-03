@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 import type { AvaliacaoPersonalRecord } from '@/types/database'
 import { getFileUrl } from '@/services/avaliacoes'
+import { ListaAnexosLeitura } from '@/components/prontuario/ListaAnexosLeitura'
+import { normalizarAnexos } from '@/services/anexos'
 import {
   calcularIMC,
   calcularRCQ,
@@ -954,6 +956,13 @@ export const VisualizacaoPersonal: React.FC<VisualizacaoPersonalProps> = ({ aval
           </p>
         )}
       </div>
+
+      {/* Anexos do prontuário (abrir/baixar) — oculto na impressão */}
+      {normalizarAnexos(avaliacao.anexos).length > 0 && (
+        <div className="print:hidden">
+          <ListaAnexosLeitura anexosBrutos={avaliacao.anexos} />
+        </div>
+      )}
     </div>
   )
 }
