@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarCheck2, CalendarX2, ExternalLink, Loader2 } from 'lucide-react'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { useAuth } from '@/contexts/AuthContext'
 import { getEstadoConexaoGoogle, TOOLKIT_GOOGLE_CALENDAR } from '@/lib/googleAgendaConnector'
 
 interface CartaoGoogleAgendaProps {
@@ -12,8 +13,10 @@ interface CartaoGoogleAgendaProps {
  * Cartão "Integração com Google Agenda" da tela Agenda: cada usuário conecta a
  * PRÓPRIA conta Google (ConnectorButton / skipConnectors — nada manual aqui).
  * Mostra "Conectado como <email>" e recarrega a agenda após conectar.
+ * Só consulta a plataforma com a sessão restaurada (evita 401 ao abrir a página).
  */
 export function CartaoGoogleAgenda({ aoMudarConexao }: CartaoGoogleAgendaProps) {
+  const { isAuthenticated, isLoading } = useAuth()
   const [estado, setEstado] = useState<Awaited<ReturnType<typeof getEstadoConexaoGoogle>>>({
     conectado: false,
   })
@@ -31,12 +34,18 @@ export function CartaoGoogleAgenda({ aoMudarConexao }: CartaoGoogleAgendaProps) 
   }, [])
 
   useEffect(() => {
+    // Sessão ainda restaurando (ou visitante anônimo): não consulta a plataforma.
+    if (isLoading || !isAuthenticated) {
+      setEstado({ conectado: false })
+      setCarregando(isLoading)
+      return
+    }
     recarregarEstado()
     // Voltar da tela de consentimento do Google atualiza o estado in place.
     const onFocus = () => recarregarEstado()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [recarregarEstado])
+  }, [recarregarEstado, isLoading, isAuthenticated])
 
   const handleConexaoConcluida = () => {
     recarregarEstado()
