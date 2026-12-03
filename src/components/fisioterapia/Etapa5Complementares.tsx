@@ -13,6 +13,7 @@ import {
   isMovimentoColunaLinhaMedia,
 } from '@/lib/fisioterapiaModel'
 import type { SecoesComplementaresFisio } from '@/types/database'
+import { AntropometriaFisioSecao } from '@/components/fisioterapia/AntropometriaFisioSecao'
 import {
   Layers,
   Plus,
@@ -267,6 +268,12 @@ export const Etapa5Complementares: React.FC<Etapa5ComplementaresProps> = ({
           </p>
         </div>
       </div>
+
+      {/* 0. AVALIAÇÃO ANTROPOMÉTRICA (Pollock ou bioimpedância) */}
+      <AntropometriaFisioSecao
+        antropometria={formData.antropometria}
+        onChange={(valor) => onChange('antropometria', valor)}
+      />
 
       {/* 1. BERG BALANCE SCALE */}
       <div className="rounded-3xl border border-gray-200 bg-white p-5 space-y-4 shadow-xs">

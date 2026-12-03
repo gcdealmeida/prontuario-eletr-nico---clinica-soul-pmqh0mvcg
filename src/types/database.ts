@@ -386,6 +386,38 @@ export interface TestesEspeciaisSegmento {
   testes: TesteEspecialItem[]
 }
 
+/** Antropometria da Fisioterapia (migration 0081): dobras/circunferências (Pollock) ou bioimpedância. */
+export interface AntropometriaFisio {
+  ativo?: boolean
+  metodo?: 'pollock' | 'bioimpedancia'
+  sexo?: 'masculino' | 'feminino' | ''
+  idade?: string
+  peso_kg?: string
+  altura_cm?: string
+  protocolo?: '3' | '7'
+  /** Dobras cutâneas em mm, por id do sítio (ver lib/antropometriaPollock.ts). */
+  dobras?: Record<string, string>
+  /** Circunferências em cm, por id do sítio. */
+  circunferencias?: Record<string, string>
+  bioimpedancia?: {
+    percentual_gordura?: string
+    massa_gorda_kg?: string
+    massa_magra_kg?: string
+    imc?: string
+    agua_corporal_pct?: string
+    observacao?: string
+    /** Exame anexado (data URL), mesmo formato do anexo do prontuário. */
+    anexo?: {
+      id: string
+      nome: string
+      tipo: string
+      tamanho: number
+      data: string
+      arquivo_base64: string
+    } | null
+  }
+}
+
 export interface SecoesComplementaresFisio {
   // Berg
   berg_ativo?: boolean
@@ -620,6 +652,10 @@ export interface AvaliacaoFisioterapiaRecord {
   resumos_anexos?: Record<string, ResumoAnexoIaItem>
   /** Anexos de arquivos do prontuário (migration 0079) — data URLs. */
   anexos?: AnexoProntuarioItem[]
+  /** Análises IA de exames anexados (migration 0080). */
+  analises_exames_ia?: AnaliseExameIaItem[]
+  /** Antropometria: dobras/circunferências (Pollock) ou bioimpedância (migration 0081). */
+  antropometria?: AntropometriaFisio
   dados_importados_planilha?: {
     arquivo_origem?: string
     importado_em?: string
