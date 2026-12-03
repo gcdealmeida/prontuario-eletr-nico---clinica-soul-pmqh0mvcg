@@ -129,23 +129,38 @@ export async function getAvaliacoesByPaciente(pacienteId: string) {
 }
 
 export async function getAllAvaliacoes() {
+  // Cada coleção é independente: se uma falhar (regra de acesso), as outras
+  // continuam aparecendo em vez de esvaziar a lista inteira.
+  const listarSeguro = <R>(p: Promise<R[]>): Promise<R[]> =>
+    p.catch((err) => {
+      console.error('Falha ao listar avaliações de uma especialidade:', err)
+      return [] as R[]
+    })
   const [fisio, personal, nutri, medico] = await Promise.all([
-    pb.collection('avaliacoes_fisioterapia').getFullList<AvaliacaoFisioterapiaRecord>({
-      sort: '-created',
-      expand: 'paciente_id',
-    }),
-    pb.collection('avaliacoes_personal').getFullList<AvaliacaoPersonalRecord>({
-      sort: '-created',
-      expand: 'paciente_id',
-    }),
-    pb.collection('avaliacoes_nutricao').getFullList<AvaliacaoNutricaoRecord>({
-      sort: '-created',
-      expand: 'paciente_id',
-    }),
-    pb.collection('avaliacoes_medico').getFullList<AvaliacaoMedicoRecord>({
-      sort: '-created',
-      expand: 'paciente_id',
-    }),
+    listarSeguro(
+      pb.collection('avaliacoes_fisioterapia').getFullList<AvaliacaoFisioterapiaRecord>({
+        sort: '-created',
+        expand: 'paciente_id',
+      }),
+    ),
+    listarSeguro(
+      pb.collection('avaliacoes_personal').getFullList<AvaliacaoPersonalRecord>({
+        sort: '-created',
+        expand: 'paciente_id',
+      }),
+    ),
+    listarSeguro(
+      pb.collection('avaliacoes_nutricao').getFullList<AvaliacaoNutricaoRecord>({
+        sort: '-created',
+        expand: 'paciente_id',
+      }),
+    ),
+    listarSeguro(
+      pb.collection('avaliacoes_medico').getFullList<AvaliacaoMedicoRecord>({
+        sort: '-created',
+        expand: 'paciente_id',
+      }),
+    ),
   ])
 
   type AnyAvaliacao = (
