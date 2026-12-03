@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import { traduzirErroSalvamento } from './errosSalvamento'
+import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 
 /**
  * Anexos de arquivos ao prontuário/avaliação.

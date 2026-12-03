@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado SOMENTE depois de um connect bem-sucedido (nunca no disconnect). */
+  /** Chamado APENAS quando connect(toolkit) resolve com sucesso — nunca no disconnect nem em erro. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
