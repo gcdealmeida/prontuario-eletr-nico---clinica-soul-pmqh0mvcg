@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Trash2,
   Loader2,
+  BrainCircuit,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +18,9 @@ import {
   ROTULO_TIPOS_ACEITOS,
   type AnexoProntuario,
 } from '@/services/anexos'
+import { analisarExameComIa, getAnaliseSalvaPorAnexo } from '@/services/analiseExamesIa'
+import { PainelAnaliseExame } from '@/components/prontuario/PainelAnaliseExame'
+import type { AnaliseExameIaItem } from '@/services/analiseExamesIa'
 import { formatDataPTBR } from '@/lib/constants'
 
 interface SecaoAnexosProps {
@@ -28,6 +32,14 @@ interface SecaoAnexosProps {
   onRemover: (idAnexo: string) => void
   /** Desabilita as ações enquanto o pai persiste (ex.: salvando no servidor). */
   disabled?: boolean
+  /** Especialidade da avaliação (define a coleção onde a análise é gravada). */
+  especialidade?: string
+  /** ID do registro da avaliação já salvo no servidor (persiste a análise). */
+  avaliacaoId?: string
+  /** Campo bruto `analises_exames_ia` do registro (análises já salvas). */
+  analisesExamesIaBruto?: unknown
+  /** Insere o texto extraído no conteúdo da avaliação em edição. */
+  onIncluirConteudo?: (texto: string) => void
 }
 
 function ehImagem(tipo: string): boolean {
@@ -45,9 +57,58 @@ export function SecaoAnexos({
   onAnexosAdicionados,
   onRemover,
   disabled = false,
+  especialidade,
+  avaliacaoId,
+  analisesExamesIaBruto,
+  onIncluirConteudo,
 }: SecaoAnexosProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [processando, setProcessando] = useState(false)
+  const [anexoEmAnalise, setAnexoEmAnalise] = useState<string | null>(null)
+  const [etapaAnalise, setEtapaAnalise] = useState<'extraindo' | 'analisando'>('extraindo')
+  const [painelAnexoId, setPainelAnexoId] = useState<string | null>(null)
+  const [itemPainel, setItemPainel] = useState<AnaliseExameIaItem | null>(null)
+  const [erroAnalise, setErroAnalise] = useState<string | undefined>(undefined)
+
+  const handleAnalisar = async (anexo: AnexoProntuario) => {
+    if (!especialidade || !avaliacaoId) {
+      // Sem registro no servidor ainda: o rascunho silencioso costuma já ter
+      // criado o registro; se não, avisa em PT sem bloquear nada.
+      if (onAnexosAdicionados) {
+        onAnexosAdicionados(
+          [],
+          [
+            'Salve o prontuário antes de analisar o exame com IA (aguarde o salvamento automático).',
+          ],
+        )
+      }
+      return
+    }
+    setAnexoEmAnalise(anexo.id)
+    setErroAnalise(undefined)
+    setItemPainel(null)
+    setPainelAnexoId(anexo.id)
+    setEtapaAnalise('extraindo')
+    // A extração demora mais que a análise: após alguns segundos troca a
+    // mensagem de progresso ("Analisando...").
+    const timerEtapa = setTimeout(() => setEtapaAnalise('analisando'), 6000)
+    const res = await analisarExameComIa({
+      especialidade,
+      avaliacao_id: avaliacaoId,
+      anexo_id: anexo.id,
+      nome_arquivo: anexo.nome,
+      tipo: anexo.tipo,
+      arquivo_base64: anexo.arquivo_base64,
+    })
+    setAnexoEmAnalise(null)
+    clearTimeout(timerEtapa)
+    if (!res.ok) {
+      setErroAnalise(res.erro)
+      return
+    }
+    setItemPainel(res.analise)
+    setPainelAnexoId(anexo.id)
+  }
 
   const handleArquivosSelecionados = async (arquivos: FileList | null) => {
     if (!arquivos || arquivos.length === 0) return
@@ -179,6 +240,23 @@ export function SecaoAnexos({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  disabled={disabled || anexoEmAnalise === anexo.id}
+                  onClick={() => handleAnalisar(anexo)}
+                  className="h-8 px-2 text-[11px] font-semibold text-[#8C6527] hover:text-[#704F1D] hover:bg-[#FDF9F0]"
+                  aria-label={`Analisar com IA o exame ${anexo.nome}`}
+                  title="Analisar com IA (extração completa + análise clínica)"
+                >
+                  {anexoEmAnalise === anexo.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BrainCircuit className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden sm:inline ml-1">Analisar com IA</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={disabled}
                   onClick={() => onRemover(anexo.id)}
                   className="h-8 px-2 text-[11px] font-semibold text-red-500 hover:text-red-700 hover:bg-red-50"
@@ -192,6 +270,39 @@ export function SecaoAnexos({
           ))}
         </ul>
       )}
+
+      {(() => {
+        if (!painelAnexoId) return null
+        const anexoPainel = anexos.find((a) => a.id === painelAnexoId)
+        const salvo = getAnaliseSalvaPorAnexo(analisesExamesIaBruto, painelAnexoId)
+        const itemFinal: AnaliseExameIaItem | null = itemPainel || salvo
+        const etapaPainel = anexoEmAnalise
+          ? etapaAnalise
+          : erroAnalise && !itemFinal
+            ? 'erro'
+            : 'pronto'
+        if (!itemFinal && etapaPainel !== 'erro') return null
+        return (
+          <PainelAnaliseExame
+            item={
+              itemFinal || {
+                anexo_id: painelAnexoId,
+                nome_arquivo: anexoPainel?.nome || 'Exame',
+                extracao: '',
+                analise: '',
+              }
+            }
+            etapa={etapaPainel}
+            erro={erroAnalise}
+            onIncluirNoProntuario={(texto) => onIncluirConteudo?.(texto)}
+            onFechar={() => {
+              setPainelAnexoId(null)
+              setItemPainel(null)
+              setErroAnalise(undefined)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }

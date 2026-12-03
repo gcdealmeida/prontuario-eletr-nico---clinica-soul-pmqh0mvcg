@@ -1,0 +1,285 @@
+/// <reference path="../pb_data/types.d.ts" />
+
+/**
+ * Análise COMPLETA de exames anexados ao prontuário por IA.
+ * Rota: POST /backend/v1/anexos/analise-exame
+ *
+ * Recebe { especialidade, avaliacao_id, anexo_id, nome_arquivo, tipo,
+ * arquivo_base64 } e gera DOIS blocos:
+ *  (a) EXTRAÇÃO — todas as informações do exame organizadas por seção/campo,
+ *      sem omitir nada, inclusive valores de referência e observações;
+ *  (b) ANÁLISE — análise clínica detalhada em português (valores alterados,
+ *      padrões, pontos de atenção, leitura para o profissional).
+ *
+ * O resultado é persistido no campo JSON `analises_exames_ia` da avaliação
+ * (migration 0080), com merge sobre as análises já existentes do mesmo anexo.
+ *
+ * A leitura do documento segue a MESMA cadeia do anexos_ia.js:
+ * 1. Texto direto (PDF/DOCX/XLSX/PPTX/TXT) via $documents.toMarkdown
+ * 2. Visão multimodal ($ai.chat) com data URL(s) enviados pelo cliente
+ *    (PDF escaneado rasterizado via pdf.js no navegador, lote de 1 página —
+ *    o cliente envia 1 página por requisição)
+ */
+
+routerAdd(
+  'POST',
+  '/backend/v1/anexos/analise-exame',
+  (e) => {
+    try {
+      const auth = e.auth
+      const userId = auth?.id
+      if (!userId) {
+        return e.unauthorizedError('Autenticação necessária')
+      }
+      const userName = auth.getString('name') || auth.getString('email') || 'Profissional SOUL'
+
+      const body = e.requestInfo().body || {}
+      const especialidade = (body.especialidade || '').trim()
+      const avaliacaoId = (body.avaliacao_id || '').trim()
+      const anexoId = (body.anexo_id || '').trim()
+      const nomeArquivo = (body.nome_arquivo || 'exame').trim()
+      const tipoAnexo = (body.tipo || '').trim()
+      const arquivoBase64 = (body.arquivo_base64 || '').trim()
+
+      if (!especialidade || !avaliacaoId || !anexoId || !arquivoBase64.startsWith('data:')) {
+        return e.json(400, {
+          error:
+            'Dados incompletos para analisar o anexo (especialidade, avaliação, anexo ou arquivo ausentes).',
+          motivo: 'payload_invalido',
+        })
+      }
+
+      const mapaColecoes = {
+        Fisioterapia: 'avaliacoes_fisioterapia',
+        Personal: 'avaliacoes_personal',
+        Nutrição: 'avaliacoes_nutricao',
+        Médico: 'avaliacoes_medico',
+      }
+      const nomeColecao = mapaColecoes[especialidade]
+      if (!nomeColecao) {
+        return e.json(400, {
+          error: 'Especialidade desconhecida: ' + especialidade,
+          motivo: 'especialidade_invalida',
+        })
+      }
+
+      // ------------------------------------------------------------------
+      // 1. Extração de texto do exame (mesma cadeia do anexos_ia.js)
+      // ------------------------------------------------------------------
+      let conteudoMarkdown = ''
+      let avisos = []
+
+      try {
+        const docRes = $documents.toMarkdown({ file: { data: arquivoBase64, name: nomeArquivo } })
+        conteudoMarkdown = (docRes.markdown || '').trim()
+        if (docRes.truncated) {
+          avisos.push('Documento extenso — parte do texto pode ter sido resumida.')
+        }
+      } catch (docErr) {
+        console.log(
+          '[analise-exame] Texto não extraível via toMarkdown (' + nomeArquivo + '):',
+          docErr,
+        )
+      }
+
+      if (!conteudoMarkdown) {
+        // Fallback: visão multimodal com o data URL (cobre imagens e PDFs
+        // escaneados rasterizados no cliente)
+        try {
+          const isImagem = (tipoAnexo || '').toLowerCase().startsWith('image/')
+          const replyVisao = $ai.chat({
+            model: 'fast',
+            maxTokens: 6000,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Você é um leitor universal de documentos clínicos da Clínica SOUL. EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade da imagem. Se estiver ilegível, diga apenas "DOCUMENTO ILEGIVEL". Idioma: Português (Brasil).',
+              },
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'text',
+                    text:
+                      'Leia o exame "' +
+                      nomeArquivo +
+                      '" anexado ao prontuário do paciente e extraia TODO o texto visível.',
+                  },
+                  { type: 'image_url', image_url: { url: arquivoBase64 } },
+                ],
+              },
+            ],
+          })
+          const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
+          if (brutoVisao && !brutoVisao.toUpperCase().includes('DOCUMENTO ILEGIVEL')) {
+            conteudoMarkdown = brutoVisao
+          }
+        } catch (visaoErr) {
+          console.log('[analise-exame] Fallback de visão multimodal falhou:', visaoErr)
+        }
+      }
+
+      if (!conteudoMarkdown) {
+        return e.json(422, {
+          error:
+            'Não foi possível ler o conteúdo deste exame (arquivo ilegível, protegido por senha ou sem texto reconhecível). Confira se o arquivo abre corretamente e tente novamente — nada foi alterado no prontuário.',
+          motivo: 'documento_ilegivel',
+        })
+      }
+
+      // ------------------------------------------------------------------
+      // 2. BLOCO (a): EXTRAÇÃO completa, sem omitir nada
+      // ------------------------------------------------------------------
+      let extracao = ''
+      try {
+        const replyExt = $ai.chat({
+          model: 'fast',
+          maxTokens: 8000,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Você é o Extrator Universal de Exames da Clínica SOUL. A partir do texto do exame, produza uma EXTRAÇÃO COMPLETA E FIEL de todas as informações, organizada por seções/campos (identificação, tipo de exame, data, cada parâmetro/achado com seu valor e unidade, VALORES DE REFERÊNCIA sempre que citados, observações e conclusão). ' +
+                'NÃO omita nenhum item presente no texto — se houver tabela, liste item a item. Não invente dados; se um campo não existir, omita-o. ' +
+                'Formato: tópicos com marcador "-" ou seções com título curto em maiúsculas seguido dos itens. Sem tabelas markdown, sem cercas de código. Idioma: Português (Brasil).',
+            },
+            {
+              role: 'user',
+              content:
+                'Exame "' + nomeArquivo + '". Texto bruto do documento:\n\n' + conteudoMarkdown,
+            },
+          ],
+        })
+        extracao = (replyExt.choices?.[0]?.message?.content || '').trim()
+      } catch (extErr) {
+        console.log('[analise-exame] Erro na chamada de extração:', extErr)
+      }
+      if (!extracao) {
+        return e.json(502, {
+          error:
+            'A inteligência artificial não retornou a extração do exame. Seus dados continuam intactos. Use "Tentar novamente".',
+          motivo: 'ia_sem_resposta',
+        })
+      }
+
+      // ------------------------------------------------------------------
+      // 3. BLOCO (b): ANÁLISE clínica detalhada
+      // ------------------------------------------------------------------
+      let analise = ''
+      try {
+        const replyAn = $ai.chat({
+          model: 'fast',
+          maxTokens: 4000,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Você é o Analista Clínico de Exames da Clínica SOUL. Recebe a extração completa de um exame e produz uma ANÁLISE CLÍNICA DETALHADA em português para o profissional responsável: ' +
+                '(1) valores alterados vs. valores de referência; (2) padrões e correlações entre achados; ' +
+                '(3) pontos de atenção clínica e possíveis implicações funcionais; ' +
+                '(4) sugestão de leitura/conduta para o profissional (sem prescrever tratamento). ' +
+                'Seja específico e cite os valores. Formato: tópicos com marcador "-" agrupados por tema. Sem tabelas markdown. Idioma: Português (Brasil).',
+            },
+            {
+              role: 'user',
+              content: 'Extração completa do exame "' + nomeArquivo + '":\n\n' + extracao,
+            },
+          ],
+        })
+        analise = (replyAn.choices?.[0]?.message?.content || '').trim()
+      } catch (anErr) {
+        console.log('[analise-exame] Erro na chamada de análise:', anErr)
+      }
+      if (!analise) {
+        return e.json(502, {
+          error:
+            'A inteligência artificial não retornou a análise clínica do exame. Seus dados continuam intactos. Use "Tentar novamente".',
+          motivo: 'ia_sem_resposta',
+        })
+      }
+
+      // ------------------------------------------------------------------
+      // 4. Persistência no campo `analises_exames_ia` da avaliação
+      //    (merge: substitui a análise anterior do MESMO anexo_id)
+      // ------------------------------------------------------------------
+      let registro
+      try {
+        registro = $app.findRecordById(nomeColecao, avaliacaoId)
+      } catch (recErr) {
+        return e.json(404, {
+          error:
+            'Avaliação não encontrada para gravar a análise. Salve o prontuário e tente novamente.',
+          motivo: 'avaliacao_nao_encontrada',
+        })
+      }
+
+      let lista = []
+      try {
+        const bruto = registro.get('analises_exames_ia')
+        const json = typeof bruto === 'string' ? JSON.parse(bruto || '[]') : bruto
+        if (Array.isArray(json)) lista = json.filter((i) => i && typeof i === 'object')
+      } catch (_) {
+        lista = []
+      }
+      lista = lista.filter((i) => i.anexo_id !== anexoId)
+      lista.push({
+        anexo_id: anexoId,
+        nome_arquivo: nomeArquivo,
+        extracao: extracao,
+        analise: analise,
+        criado_em: new Date().toISOString(),
+      })
+
+      registro.set('analises_exames_ia', JSON.stringify(lista))
+      $app.save(registro)
+
+      // Auditoria clínica (mesma trilha do anexos_ia.js)
+      try {
+        const logCol = $app.findCollectionByNameOrId('clinical_update_logs')
+        const logRec = new Record(logCol)
+        logRec.set('user_id', userId)
+        logRec.set('user_name', userName)
+        logRec.set('user_email', (auth.getString('email') || '').toLowerCase().trim())
+        logRec.set('acao', 'criar')
+        logRec.set('tipo_entidade', 'prontuario')
+        logRec.set('especialidade', especialidade)
+        logRec.set('entidade_id', avaliacaoId)
+        logRec.set('paciente_id', registro.getString('paciente_id') || '')
+        logRec.set(
+          'detalhes',
+          'Análise completa com IA do exame "' + nomeArquivo + '" (extração + análise clínica)',
+        )
+        $app.save(logRec)
+      } catch (auditErr) {
+        console.log('Erro ao registrar auditoria da análise de exame:', auditErr)
+      }
+
+      return e.json(200, {
+        success: true,
+        anexo_id: anexoId,
+        nome_arquivo: nomeArquivo,
+        extracao: extracao,
+        analise: analise,
+        aviso: avisos.join(' ') || undefined,
+        criado_em: new Date().toISOString(),
+        analisado_por: userName,
+      })
+    } catch (err) {
+      console.log('Erro no endpoint anexos/analise-exame:', err)
+      if (typeof SkipAiConfigError !== 'undefined' && err instanceof SkipAiConfigError) {
+        return e.json(503, {
+          error: 'Serviço de IA indisponível temporariamente. Seus dados continuam intactos.',
+          motivo: 'ia_indisponivel',
+        })
+      }
+      return e.json(500, {
+        error:
+          'Não foi possível analisar o exame com IA no momento. Use "Tentar novamente". ' +
+          (err?.message || ''),
+        motivo: 'erro_interno',
+      })
+    }
+  },
+  $apis.requireAuth(),
+)

@@ -150,6 +150,32 @@ export default function NovaAvaliacao() {
     setIsFormDirty(true)
   }
 
+  // Análise IA de exames: insere o texto da extração+análise no conteúdo da
+  // avaliação em edição. Nutrição/Médico usam campo de texto simples; Fisio e
+  // Personal anexam em campos de observações/plano existentes.
+  const incluirConteudoAnexo = (texto: string) => {
+    setFormData((prev) => {
+      if (selectedEspecialidade === 'Fisioterapia') {
+        const anterior = prev.observacoes_finais || ''
+        return { ...prev, observacoes_finais: anterior ? `${anterior}\n\n${texto}` : texto }
+      }
+      if (selectedEspecialidade === 'Personal') {
+        const anterior = prev.observacoes || ''
+        return { ...prev, observacoes: anterior ? `${anterior}\n\n${texto}` : texto }
+      }
+      // Nutrição / Médico: campo de observações da seção atual, se existir
+      const campoObs =
+        currentSection?.fields?.find((f: any) => f.type === 'textarea')?.name || 'observacoes'
+      const anterior = prev[campoObs] || ''
+      return { ...prev, [campoObs]: anterior ? `${anterior}\n\n${texto}` : texto }
+    })
+    setIsFormDirty(true)
+    toast({
+      title: 'Conteúdo incluído no prontuário',
+      description: 'Revise o texto inserido antes de salvar a avaliação.',
+    })
+  }
+
   useEffect(() => {
     getAllPacientes()
       .then((all) => {
@@ -1420,6 +1446,10 @@ export default function NovaAvaliacao() {
                 onAnexosAdicionados={handleAnexosAdicionados}
                 onRemover={handleRemoverAnexo}
                 disabled={submitting || savingRascunho}
+                especialidade={selectedEspecialidade}
+                avaliacaoId={activeRecordId || editId || undefined}
+                analisesExamesIaBruto={formData.analises_exames_ia}
+                onIncluirConteudo={incluirConteudoAnexo}
               />
             </div>
           ) : selectedEspecialidade === 'Personal' ? (
@@ -1440,6 +1470,10 @@ export default function NovaAvaliacao() {
                 onAnexosAdicionados={handleAnexosAdicionados}
                 onRemover={handleRemoverAnexo}
                 disabled={submitting || savingRascunho}
+                especialidade={selectedEspecialidade}
+                avaliacaoId={activeRecordId || editId || undefined}
+                analisesExamesIaBruto={formData.analises_exames_ia}
+                onIncluirConteudo={incluirConteudoAnexo}
               />
             </div>
           ) : (
