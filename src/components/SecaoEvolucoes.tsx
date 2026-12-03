@@ -89,6 +89,8 @@ import {
 } from '@/services/rascunhoLocal'
 import { useNavigationBlocker } from '@/hooks/use-navigation-blocker'
 import { ModalAlertaSaida } from '@/components/ModalAlertaSaida'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 
 interface SecaoEvolucoesProps {
   pacienteId: string
@@ -565,8 +567,8 @@ export function SecaoEvolucoes({
     } catch (err: any) {
       console.error('Erro salvando evolução:', err)
       toast({
-        title: 'Erro ao processar evolução',
-        description: err?.message || 'Tente novamente.',
+        title: 'Não foi possível salvar a evolução',
+        description: traduzirErroSalvamento(getErrorMessage(err), 'a evolução clínica'),
         variant: 'destructive',
       })
     } finally {
@@ -600,7 +602,7 @@ export function SecaoEvolucoes({
       console.error('Erro excluindo evolução:', err)
       toast({
         title: 'Erro ao excluir',
-        description: err?.message,
+        description: traduzirErroSalvamento(getErrorMessage(err), 'a evolução clínica'),
         variant: 'destructive',
       })
     } finally {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Info,
   Dumbbell,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -54,12 +55,82 @@ import { useToast } from '@/hooks/use-toast'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { ModalImportarAvaliacaoPlanilha } from '@/components/ModalImportarAvaliacaoPlanilha'
 import { ModalMesclarPacientes } from '@/components/ModalMesclarPacientes'
+import { ModalAlertaSaida } from '@/components/ModalAlertaSaida'
+import { useNavigationBlocker } from '@/hooks/use-navigation-blocker'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 import { useAuth } from '@/contexts/AuthContext'
 import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck } from 'lucide-react'
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
 import { SecaoEvolucoes } from '@/components/SecaoEvolucoes'
+
+/**
+ * Snapshot serializado de todos os campos editáveis da aba Dados Pessoais,
+ * usado para detectar alterações não salvas (formulário "sujo").
+ */
+function montarSnapshotDadosPessoais(p: {
+  nome?: string
+  cpf?: string
+  data_nascimento?: string
+  telefone?: string
+  email?: string
+  endereco?: string
+  endereco_rua?: string
+  endereco_numero?: string
+  endereco_complemento?: string
+  endereco_bairro?: string
+  endereco_cidade?: string
+  endereco_estado?: string
+  endereco_cep?: string
+  observacoes?: string
+  status?: string
+  origem_como_chegou?: string
+  motivo_procura?: string
+  limitacoes_incomodo?: string
+  tratamentos_anteriores?: string
+  resultado_esperado?: string
+  diagnostico_medico?: string
+  genero?: string
+  queixa_dor_onde?: string
+  atividade_fisica?: string
+  frequencia_semanal?: string
+  duracao_treino?: string
+  controle_alimentar?: string
+  quem_indicou?: string
+}): string {
+  return [
+    p.nome || '',
+    p.cpf || '',
+    (p.data_nascimento || '').substring(0, 10),
+    p.telefone || '',
+    p.email || '',
+    p.endereco || '',
+    p.endereco_rua || '',
+    p.endereco_numero || '',
+    p.endereco_complemento || '',
+    p.endereco_bairro || '',
+    p.endereco_cidade || '',
+    p.endereco_estado || '',
+    p.endereco_cep || '',
+    p.observacoes || '',
+    p.status || 'Ativo',
+    p.origem_como_chegou || '',
+    p.motivo_procura || '',
+    p.limitacoes_incomodo || '',
+    p.tratamentos_anteriores || '',
+    p.resultado_esperado || '',
+    p.diagnostico_medico || '',
+    p.genero || '',
+    p.queixa_dor_onde || '',
+    p.atividade_fisica || '',
+    p.frequencia_semanal || '',
+    p.duracao_treino || '',
+    p.controle_alimentar || '',
+    p.quem_indicou || '',
+  ].join('\u241F')
+}
 
 export default function PacienteDetalhe() {
   const { id } = useParams<{ id: string }>()
@@ -130,6 +201,88 @@ export default function PacienteDetalhe() {
   const [editQuemIndicou, setEditQuemIndicou] = useState('')
   const [savingDados, setSavingDados] = useState(false)
   const [activating, setActivating] = useState(false)
+  const [abaPendente, setAbaPendente] = useState<string | null>(null)
+
+  // Detecção de alterações não salvas na aba Dados Pessoais
+  const dadosIniciaisRef = useRef<string>('')
+  const snapshotDadosPessoais = montarSnapshotDadosPessoais({
+    nome: editNome,
+    cpf: editCpf,
+    data_nascimento: editDataNasc,
+    telefone: editTelefone,
+    email: editEmail,
+    endereco: editEndereco,
+    endereco_rua: editRua,
+    endereco_numero: editNumero,
+    endereco_complemento: editComplemento,
+    endereco_bairro: editBairro,
+    endereco_cidade: editCidade,
+    endereco_estado: editEstado,
+    endereco_cep: editCep,
+    observacoes: editObs,
+    status: editStatus,
+    origem_como_chegou: editOrigem,
+    motivo_procura: editMotivo,
+    limitacoes_incomodo: editLimitacoes,
+    tratamentos_anteriores: editTratamentos,
+    resultado_esperado: editResultado,
+    diagnostico_medico: editDiagnostico,
+    genero: editGenero,
+    queixa_dor_onde: editQueixaDorOnde,
+    atividade_fisica: editAtividadeFisica,
+    frequencia_semanal: editFrequenciaSemanal,
+    duracao_treino: editDuracaoTreino,
+    controle_alimentar: editControleAlimentar,
+    quem_indicou: editQuemIndicou,
+  })
+  const dadosPessoaisSujos =
+    Boolean(paciente) && !loading && snapshotDadosPessoais !== dadosIniciaisRef.current
+
+  // Bloqueia saída da rota (links internos, fechamento/refresh da aba) com dados não salvos
+  const { isBlocked, confirmLeave, cancelLeave } = useNavigationBlocker({
+    when: dadosPessoaisSujos && !savingDados,
+    message:
+      'Você alterou dados do paciente que ainda não foram salvos. Se sair agora, as alterações não salvas serão perdidas. Deseja realmente sair?',
+  })
+
+  const trocarAba = (val: string) => {
+    setActiveTab(val)
+    const newParams = new URLSearchParams(searchParams)
+    newParams.set('tab', val)
+    setSearchParams(newParams, { replace: true })
+  }
+
+  const sincronizarEstadosDePaciente = (p: PacienteRecord) => {
+    setEditNome(p.nome || '')
+    setEditCpf(p.cpf || '')
+    setEditDataNasc(p.data_nascimento ? p.data_nascimento.substring(0, 10) : '')
+    setEditTelefone(p.telefone || '')
+    setEditEmail(p.email || '')
+    setEditEndereco(p.endereco || '')
+    setEditRua(p.endereco_rua || '')
+    setEditNumero(p.endereco_numero || '')
+    setEditComplemento(p.endereco_complemento || '')
+    setEditBairro(p.endereco_bairro || '')
+    setEditCidade(p.endereco_cidade || '')
+    setEditEstado(p.endereco_estado || '')
+    setEditCep(p.endereco_cep || '')
+    setCepFeedback(null)
+    setEditObs(p.observacoes || '')
+    setEditStatus((p.status || 'Ativo') as StatusPaciente)
+    setEditOrigem(p.origem_como_chegou || '')
+    setEditMotivo(p.motivo_procura || '')
+    setEditLimitacoes(p.limitacoes_incomodo || '')
+    setEditTratamentos(p.tratamentos_anteriores || '')
+    setEditResultado(p.resultado_esperado || '')
+    setEditDiagnostico(p.diagnostico_medico || '')
+    setEditGenero(p.genero || '')
+    setEditQueixaDorOnde(p.queixa_dor_onde || '')
+    setEditAtividadeFisica(p.atividade_fisica || '')
+    setEditFrequenciaSemanal(p.frequencia_semanal || '')
+    setEditDuracaoTreino(p.duracao_treino || '')
+    setEditControleAlimentar(p.controle_alimentar || '')
+    setEditQuemIndicou(p.quem_indicou || '')
+  }
 
   const loadData = async () => {
     if (!id) return
@@ -137,35 +290,8 @@ export default function PacienteDetalhe() {
       setLoading(true)
       const p = await getPacienteById(id)
       setPaciente(p)
-      setEditNome(p.nome)
-      setEditCpf(p.cpf || '')
-      setEditDataNasc(p.data_nascimento ? p.data_nascimento.substring(0, 10) : '')
-      setEditTelefone(p.telefone || '')
-      setEditEmail(p.email || '')
-      setEditEndereco(p.endereco || '')
-      setEditRua(p.endereco_rua || '')
-      setEditNumero(p.endereco_numero || '')
-      setEditComplemento(p.endereco_complemento || '')
-      setEditBairro(p.endereco_bairro || '')
-      setEditCidade(p.endereco_cidade || '')
-      setEditEstado(p.endereco_estado || '')
-      setEditCep(p.endereco_cep || '')
-      setCepFeedback(null)
-      setEditObs(p.observacoes || '')
-      setEditStatus(p.status || 'Ativo')
-      setEditOrigem(p.origem_como_chegou || '')
-      setEditMotivo(p.motivo_procura || '')
-      setEditLimitacoes(p.limitacoes_incomodo || '')
-      setEditTratamentos(p.tratamentos_anteriores || '')
-      setEditResultado(p.resultado_esperado || '')
-      setEditDiagnostico(p.diagnostico_medico || '')
-      setEditGenero(p.genero || '')
-      setEditQueixaDorOnde(p.queixa_dor_onde || '')
-      setEditAtividadeFisica(p.atividade_fisica || '')
-      setEditFrequenciaSemanal(p.frequencia_semanal || '')
-      setEditDuracaoTreino(p.duracao_treino || '')
-      setEditControleAlimentar(p.controle_alimentar || '')
-      setEditQuemIndicou(p.quem_indicou || '')
+      sincronizarEstadosDePaciente(p)
+      dadosIniciaisRef.current = montarSnapshotDadosPessoais(p)
 
       // Timeline
       const t = await getTimelineByPaciente(id)
@@ -358,15 +484,20 @@ export default function PacienteDetalhe() {
         controle_alimentar: editControleAlimentar.trim() || undefined,
         quem_indicou: editQuemIndicou.trim() || undefined,
       })
+      // Re-sincroniza os campos com o que o servidor gravou e zera o estado "sujo"
       setPaciente(updated)
+      sincronizarEstadosDePaciente(updated)
+      dadosIniciaisRef.current = montarSnapshotDadosPessoais(updated)
       toast({
         title: 'Dados salvos com sucesso!',
         description: 'O prontuário do paciente foi atualizado.',
       })
     } catch (err: any) {
+      // Em caso de falha, NÃO limpa o formulário: o que foi digitado permanece na tela
+      console.error('Erro salvando dados pessoais do paciente:', err)
       toast({
-        title: 'Erro ao salvar',
-        description: err?.message || 'Verifique as informações preenchidas.',
+        title: 'Não foi possível salvar os dados',
+        description: traduzirErroSalvamento(getErrorMessage(err), 'os dados do paciente'),
         variant: 'destructive',
       })
     } finally {
@@ -403,6 +534,32 @@ export default function PacienteDetalhe() {
 
   return (
     <div className="space-y-6">
+      {/* Aviso: saída da rota com dados não salvos */}
+      <ModalAlertaSaida
+        open={isBlocked}
+        title="Dados do paciente não salvos"
+        description="Você alterou informações no formulário de Dados Pessoais que ainda não foram salvas no servidor. Se sair agora, as alterações não salvas serão perdidas. Deseja realmente sair?"
+        confirmText="Sim, sair sem salvar"
+        cancelText="Continuar editando"
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
+      />
+
+      {/* Aviso: troca de aba com dados não salvos */}
+      <ModalAlertaSaida
+        open={!!abaPendente}
+        title="Dados do paciente não salvos"
+        description="Você alterou informações neste formulário que ainda não foram salvas. Trocar de aba agora pode descartar o que foi digitado. Deseja realmente trocar de aba?"
+        confirmText="Sim, trocar de aba"
+        cancelText="Continuar editando"
+        onConfirm={() => {
+          const alvo = abaPendente
+          setAbaPendente(null)
+          if (alvo) trocarAba(alvo)
+        }}
+        onCancel={() => setAbaPendente(null)}
+      />
+
       {/* Back button */}
       <div>
         <Button
@@ -755,10 +912,13 @@ export default function PacienteDetalhe() {
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
-          setActiveTab(val)
-          const newParams = new URLSearchParams(searchParams)
-          newParams.set('tab', val)
-          setSearchParams(newParams, { replace: true })
+          if (val === activeTab) return
+          // Com alterações não salvas em Dados Pessoais, confirmar antes de trocar de aba
+          if (dadosPessoaisSujos) {
+            setAbaPendente(val)
+            return
+          }
+          trocarAba(val)
         }}
         className="w-full"
       >
@@ -1373,6 +1533,16 @@ export default function PacienteDetalhe() {
             </p>
 
             <form onSubmit={handleSaveDadosPessoais} className="space-y-4">
+              {dadosPessoaisSujos && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>
+                    Existem alterações não salvas neste formulário. Clique em{' '}
+                    <strong>Salvar Dados</strong> para gravá-las — sair da tela sem salvar descarta
+                    o que foi digitado.
+                  </span>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-700">Nome completo *</Label>
                 <Input
