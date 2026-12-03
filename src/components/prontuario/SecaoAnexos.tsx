@@ -56,10 +56,7 @@ export function SecaoAnexos({
       const res = await prepararAnexos(Array.from(arquivos), anexos)
       onAnexosAdicionados(res.anexosSalvos, res.erros)
     } catch {
-      onAnexosAdicionados(
-        [],
-        ['Não foi possível ler os arquivos selecionados. Tente novamente.'],
-      )
+      onAnexosAdicionados([], ['Não foi possível ler os arquivos selecionados. Tente novamente.'])
     } finally {
       setProcessando(false)
       if (inputRef.current) inputRef.current.value = ''

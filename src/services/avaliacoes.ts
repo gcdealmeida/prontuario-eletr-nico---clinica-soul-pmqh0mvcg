@@ -268,6 +268,7 @@ export const AVALIACOES_FISIOTERAPIA_ALLOWED_FIELDS = new Set<string>([
   'forca_core_tabela',
   'testes_especiais_segmentos',
   'estrela_dor',
+  'anexos',
   'dinamometro_leituras',
   'secoes_complementares',
   'diagnostico_disfuncional',
@@ -304,6 +305,7 @@ const FISIO_JSON_FIELDS = new Set<string>([
   'testes_especiais_segmentos',
   'estrela_dor',
   'dinamometro_leituras',
+  'anexos',
   'secoes_complementares',
   'plano_semanal_detalhado',
   'dados_importados_planilha',
@@ -329,6 +331,17 @@ const FISIO_TEXT_FIELDS = new Set<string>([
   'forca_muscular_descricao',
   'fundamentacao_cientifica',
   'fundamentacao_cientifica_ia',
+])
+
+/**
+ * Campos de ARQUIVO (File) da coleção — nunca entram no normalizeAvaliacaoFisioterapiaPayload
+ * via FormData anexos_* … na verdade são removidos ANTES; aqui garantimos que o campo JSON
+ * `anexos` (data URLs do prontuário, migration 0079) passe pelo passo de JSON também.
+ */
+export const AVALIACOES_FILE_FIELDS = new Set<string>([
+  'anexos_exames',
+  'anexos_dinamometro',
+  'anexos_postura',
 ])
 
 /**

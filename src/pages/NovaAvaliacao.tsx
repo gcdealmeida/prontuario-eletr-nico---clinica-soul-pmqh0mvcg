@@ -58,6 +58,8 @@ import type { PacienteRecord, Especialidade, StatusAvaliacao } from '@/types/dat
 import { ESPECIALIDADE_COLORS, formatDataHoraPTBR } from '@/lib/constants'
 import { FormFisioterapia } from '@/components/fisioterapia/FormFisioterapia'
 import { FormPersonal } from '@/components/personal/FormPersonal'
+import { SecaoAnexos } from '@/components/prontuario/SecaoAnexos'
+import { normalizarAnexos, salvarAnexos, type AnexoProntuario } from '@/services/anexos'
 
 /**
  * Traduz erros de validação crus do backend (ex.: "must be more than 5000
@@ -120,6 +122,34 @@ export default function NovaAvaliacao() {
     data_avaliacao: new Date().toISOString().substring(0, 10),
   })
 
+  // Anexos do prontuário (data URLs no campo JSON `anexos`, migration 0079).
+  // Fica FORA do formData para não entrar no rascunho local (File/Blob/data URL
+  // não serializa) nem no FormData de uploads nativos.
+  const [anexosProntuario, setAnexosProntuario] = useState<AnexoProntuario[]>([])
+
+  const avisoFalhaAnexos = (erros: string[]) => {
+    toast({
+      title: 'Anexo não incluído',
+      description: erros.join(' '),
+      variant: 'destructive',
+    })
+  }
+
+  const handleAnexosAdicionados = (novos: AnexoProntuario[], erros: string[]) => {
+    if (novos.length > 0) {
+      setAnexosProntuario((prev) => [...prev, ...novos])
+      setIsFormDirty(true)
+    }
+    if (erros.length > 0) {
+      avisoAvisoFalhaAnexos(erros)
+    }
+  }
+
+  const handleRemoverAnexo = (idAnexo: string) => {
+    setAnexosProntuario((prev) => prev.filter((a) => a.id !== idAnexo))
+    setIsFormDirty(true)
+  }
+
   useEffect(() => {
     getAllPacientes()
       .then((all) => {
@@ -179,6 +209,7 @@ export default function NovaAvaliacao() {
           setSelectedPacienteId(res.paciente_id)
           setSelectedEspecialidade(preEspecialidade)
           setFormData(res)
+          setAnexosProntuario(normalizarAnexos(res?.anexos))
           setActiveRecordId(editId)
           setStep(2)
         })
@@ -198,6 +229,7 @@ export default function NovaAvaliacao() {
               // Preservar dados preenchidos
               id: rascunhoAberto.id,
             }))
+            setAnexosProntuario(normalizarAnexos(rascunhoAberto?.anexos))
           }
         })
         .catch(() => {})
@@ -246,6 +278,10 @@ export default function NovaAvaliacao() {
     delete dadosParaSalvar._pending_exames_files
     delete dadosParaSalvar._pending_dinamometro_files
     delete dadosParaSalvar._pending_postura_files
+    // Anexos do prontuário ficam fora do formData (estado separado); defesa extra
+    // caso algum caminho os copie — data URL não deve ir para o rascunho local.
+    delete dadosParaSalvar._pending_anexos_files
+    delete dadosParaSalvar.anexos
 
     salvarRascunhoLocal('avaliacao', selectedPacienteId, selectedEspecialidade, dadosParaSalvar, {
       pacienteNome: pacienteAtual?.nome,
@@ -336,6 +372,9 @@ export default function NovaAvaliacao() {
       delete basePayload._pending_exames_files
       delete basePayload._pending_dinamometro_files
       delete basePayload._pending_postura_files
+      // Anexos do prontuário (data URLs) têm fluxo próprio (salvarAnexos) — nunca via formData
+      delete basePayload._pending_anexos_files
+      delete basePayload.anexos
 
       // Strip arrays de strings/nomes de arquivos pré-existentes dos campos FILE
       // para nunca enviar strings como upload
@@ -386,10 +425,33 @@ export default function NovaAvaliacao() {
 
       if (targetRecordId) {
         await updateAvaliacao(col, targetRecordId, requestData)
+        // Anexos do prontuário: persistir junto com o rascunho silencioso.
+        // Falha NÃO bloqueia o salvamento — só avisa.
+        if (anexosProntuario.length > 0) {
+          const resAnexos = await salvarAnexos(col, targetRecordId, anexosProntuario)
+          setAnexosProntuario(resAnexos.anexos)
+          if (!resAnexos.ok) {
+            avisoFalhaAnexos([
+              resAnexos.erro ||
+                'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+            ])
+          }
+        }
       } else {
         const created = await createAvaliacao(col, requestData)
         if (created?.id) {
           setActiveRecordId(created.id)
+          // Registro recém-criado: já persistir os anexos escolhidos
+          if (anexosProntuario.length > 0) {
+            const resAnexos = await salvarAnexos(col, created.id, anexosProntuario)
+            setAnexosProntuario(resAnexos.anexos)
+            if (!resAnexos.ok) {
+              avisoFalhaAnexos([
+                resAnexos.erro ||
+                  'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+              ])
+            }
+          }
         }
       }
     } catch (errSilent) {
@@ -914,6 +976,19 @@ export default function NovaAvaliacao() {
         const created = await createAvaliacao(col, requestData)
         savedRecordId = created.id
         setActiveRecordId(created.id)
+      }
+
+      // Anexos do prontuário: persistir junto com a avaliação.
+      // Falha de anexo NUNCA bloqueia o salvamento — só avisa (criterion 4).
+      if (anexosProntuario.length > 0 && savedRecordId) {
+        const resAnexos = await salvarAnexos(col, savedRecordId, anexosProntuario)
+        setAnexosProntuario(resAnexos.anexos)
+        if (!resAnexos.ok) {
+          avisoFalhaAnexos([
+            resAnexos.erro ||
+              'A avaliação foi salva, mas os anexos não puderam ser gravados no servidor. Tente salvá-los novamente.',
+          ])
+        }
       }
 
       // Manter rascunho local sincronizado
