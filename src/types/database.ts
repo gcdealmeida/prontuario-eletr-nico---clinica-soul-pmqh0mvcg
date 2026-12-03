@@ -10,6 +10,15 @@ export interface AnexoProntuarioItem {
   arquivo_base64: string
 }
 
+/** Item do campo JSON `analises_exames_ia` das avaliações (migration 0080). */
+export interface AnaliseExameIaItem {
+  anexo_id: string
+  nome_arquivo: string
+  extracao: string
+  analise: string
+  criado_em?: string
+}
+
 export type StatusPaciente = 'Ativo' | 'Inativo' | 'Pré-cadastro'
 
 export type StatusConsulta = 'Agendada' | 'Confirmada' | 'Concluída' | 'Cancelada'
@@ -807,6 +816,8 @@ export interface AvaliacaoPersonalRecord {
     sintese_geral?: string
   }
   resumos_anexos?: Record<string, ResumoAnexoIaItem>
+  /** Análises IA de exames anexados (migration 0080) — lista persistida pelo hook backend. */
+  analises_exames_ia?: AnaliseExameIaItem[]
   created: string
   updated: string
   expand?: {
@@ -841,6 +852,8 @@ export interface AvaliacaoNutricaoRecord {
   objetivos?: string
   plano_alimentar?: string
   metas?: string
+  /** Análises IA de exames anexados (migration 0080) — lista persistida pelo hook backend. */
+  analises_exames_ia?: AnaliseExameIaItem[]
   profissional_responsavel?: string
   data_avaliacao?: string
   created: string
@@ -876,6 +889,8 @@ export interface AvaliacaoMedicoRecord {
   conduta_terapeutica?: string
   prescricao?: string
   evolucao_nota?: string
+  /** Análises IA de exames anexados (migration 0080) — lista persistida pelo hook backend. */
+  analises_exames_ia?: AnaliseExameIaItem[]
   profissional_responsavel?: string
   data_avaliacao?: string
   created: string

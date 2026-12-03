@@ -60,6 +60,7 @@ import { FormFisioterapia } from '@/components/fisioterapia/FormFisioterapia'
 import { FormPersonal } from '@/components/personal/FormPersonal'
 import { SecaoAnexos } from '@/components/prontuario/SecaoAnexos'
 import { normalizarAnexos, salvarAnexos, type AnexoProntuario } from '@/services/anexos'
+import type { AnaliseExameIaItem } from '@/services/analiseExamesIa'
 
 /**
  * Traduz erros de validação crus do backend (ex.: "must be more than 5000
@@ -150,22 +151,42 @@ export default function NovaAvaliacao() {
     setIsFormDirty(true)
   }
 
+  // Análise IA de exames: sincroniza a análise confirmada pelo hook backend no
+  // formData — sem isso um salvamento posterior sobrescreveria o campo
+  // `analises_exames_ia` gravado pelo servidor com um valor desatualizado.
+  const handleAnaliseSalva = (item: AnaliseExameIaItem) => {
+    setFormData((prev) => {
+      const listaAtual: AnaliseExameIaItem[] = Array.isArray(prev.analises_exames_ia)
+        ? prev.analises_exames_ia
+        : []
+      const semOAAnexo = listaAtual.filter((a) => a.anexo_id !== item.anexo_id)
+      return { ...prev, analises_exames_ia: [...semOAAnexo, item] }
+    })
+    setIsFormDirty(false) // análise já está persistida no servidor pelo hook
+  }
+
   // Análise IA de exames: insere o texto da extração+análise no conteúdo da
   // avaliação em edição. Nutrição/Médico usam campo de texto simples; Fisio e
   // Personal anexam em campos de observações/plano existentes.
   const incluirConteudoAnexo = (texto: string) => {
     setFormData((prev) => {
       if (selectedEspecialidade === 'Fisioterapia') {
-        const anterior = prev.observacoes_finais || ''
-        return { ...prev, observacoes_finais: anterior ? `${anterior}\n\n${texto}` : texto }
+        // Campo real do modelo da Fisioterapia (fisioterapiaModel.ts).
+        const anterior = prev.observacoes_gerais || ''
+        return { ...prev, observacoes_gerais: anterior ? `${anterior}\n\n${texto}` : texto }
       }
       if (selectedEspecialidade === 'Personal') {
         const anterior = prev.observacoes || ''
         return { ...prev, observacoes: anterior ? `${anterior}\n\n${texto}` : texto }
       }
-      // Nutrição / Médico: campo de observações da seção atual, se existir
+      // Nutrição / Médico: campo fixo de conduta/plano existente no modelo de
+      // cada especialidade (seções "Plano Nutricional & Metas" e "Conduta & Prescrição").
       const campoObs =
-        currentSection?.fields?.find((f: any) => f.type === 'textarea')?.name || 'observacoes'
+        selectedEspecialidade === 'Nutrição'
+          ? 'plano_alimentar'
+          : selectedEspecialidade === 'Médico'
+            ? 'conduta_terapeutica'
+            : 'observacoes'
       const anterior = prev[campoObs] || ''
       return { ...prev, [campoObs]: anterior ? `${anterior}\n\n${texto}` : texto }
     })
@@ -1689,6 +1710,17 @@ export default function NovaAvaliacao() {
                   </div>
                 </div>
               </div>
+
+              <SecaoAnexos
+                anexos={anexosProntuario}
+                onAnexosAdicionados={handleAnexosAdicionados}
+                onRemover={handleRemoverAnexo}
+                disabled={submitting || savingRascunho}
+                especialidade={selectedEspecialidade}
+                avaliacaoId={activeRecordId || editId || undefined}
+                analisesExamesIaBruto={formData.analises_exames_ia}
+                onIncluirConteudo={incluirConteudoAnexo}
+              />
             </div>
           )}
         </div>

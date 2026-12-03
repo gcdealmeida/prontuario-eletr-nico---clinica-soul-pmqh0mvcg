@@ -15,6 +15,8 @@ interface PainelAnaliseExameProps {
   item: AnaliseExameIaItem
   etapa: Etapa
   erro?: string
+  /** Modo leitura (detalhe do prontuário): esconde "Incluir no prontuário". */
+  modoLeitura?: boolean
   onIncluirNoProntuario: (texto: string) => void
   onFechar: () => void
 }
@@ -29,6 +31,7 @@ export function PainelAnaliseExame({
   item,
   etapa,
   erro,
+  modoLeitura = false,
   onIncluirNoProntuario,
   onFechar,
 }: PainelAnaliseExameProps) {
@@ -122,16 +125,20 @@ export function PainelAnaliseExame({
 
           <div className="flex items-center justify-between gap-2 p-4 pt-3">
             <p className="text-[10px] text-gray-400">
-              Gerada por IA — revise antes de incluir no prontuário.
+              {modoLeitura
+                ? 'Análise salva no prontuário — gerada por IA.'
+                : 'Gerada por IA — revise antes de incluir no prontuário.'}
             </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={incluir}
-              className="rounded-xl h-9 px-4 text-xs font-bold bg-[#8C6527] hover:bg-[#704F1D] text-white shadow-xs flex items-center gap-1.5"
-            >
-              <PlusCircle className="h-3.5 w-3.5" /> Incluir no prontuário
-            </Button>
+            {!modoLeitura && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={incluir}
+                className="rounded-xl h-9 px-4 text-xs font-bold bg-[#8C6527] hover:bg-[#704F1D] text-white shadow-xs flex items-center gap-1.5"
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Incluir no prontuário
+              </Button>
+            )}
           </div>
         </>
       )}

@@ -282,6 +282,7 @@ export const AVALIACOES_FISIOTERAPIA_ALLOWED_FIELDS = new Set<string>([
   'resumos_anexos',
   'fundamentacao_cientifica',
   'fundamentacao_cientifica_ia',
+  'analises_exames_ia',
 ])
 
 const FISIO_NUMBER_FIELDS = new Set<string>([
@@ -310,6 +311,7 @@ const FISIO_JSON_FIELDS = new Set<string>([
   'plano_semanal_detalhado',
   'dados_importados_planilha',
   'resumos_anexos',
+  'analises_exames_ia',
 ])
 
 const FISIO_TEXT_FIELDS = new Set<string>([

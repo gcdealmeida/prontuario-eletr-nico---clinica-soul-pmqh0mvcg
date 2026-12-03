@@ -960,7 +960,10 @@ export const VisualizacaoPersonal: React.FC<VisualizacaoPersonalProps> = ({ aval
       {/* Anexos do prontuário (abrir/baixar) — oculto na impressão */}
       {normalizarAnexos(avaliacao.anexos).length > 0 && (
         <div className="print:hidden">
-          <ListaAnexosLeitura anexosBrutos={avaliacao.anexos} />
+          <ListaAnexosLeitura
+            anexosBrutos={avaliacao.anexos}
+            analisesExamesIaBruto={avaliacao.analises_exames_ia}
+          />
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Paperclip, Loader2, X } from 'lucide-react'
+import { Paperclip, Loader2, X, BrainCircuit } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   baixarAnexo,
@@ -8,17 +8,36 @@ import {
   normalizarAnexos,
   type AnexoProntuario,
 } from '@/services/anexos'
+import { getAnaliseSalvaPorAnexo } from '@/services/analiseExamesIa'
+import { PainelAnaliseExame } from '@/components/prontuario/PainelAnaliseExame'
+import type { AnaliseExameIaItem } from '@/services/analiseExamesIa'
+
+interface ListaAnexosLeituraProps {
+  anexosBrutos: unknown
+  /** Campo bruto `analises_exames_ia` da avaliação (análises salvas, migration 0080). */
+  analisesExamesIaBruto?: unknown
+}
 
 /**
  * Lista de anexos do prontuário em modo LEITURA (tela de detalhe): mostra
- * nome, tamanho e data, com abrir (PDF em nova aba) e baixar. Sem remover —
- * a remoção acontece só na edição (NovaAvaliacao).
+ * nome, tamanho e data, com abrir (PDF em nova aba) e baixar. Anexos com
+ * análise IA salva ganham o badge "Análise IA disponível" e podem reabrir o
+ * painel da análise em modo leitura (sem "Incluir no prontuário"). Sem remover
+ * — a remoção acontece só na edição (NovaAvaliacao).
  */
-export function ListaAnexosLeitura({ anexosBrutos }: { anexosBrutos: unknown }) {
+export function ListaAnexosLeitura({
+  anexosBrutos,
+  analisesExamesIaBruto,
+}: ListaAnexosLeituraProps) {
   const anexos: AnexoProntuario[] = normalizarAnexos(anexosBrutos)
   const [preview, setPreview] = useState<AnexoProntuario | null>(null)
+  const [itemPainel, setItemPainel] = useState<AnaliseExameIaItem | null>(null)
 
   if (anexos.length === 0) return null
+
+  const abrirAnalise = (anexo: AnexoProntuario) => {
+    setItemPainel(getAnaliseSalvaPorAnexo(analisesExamesIaBruto, anexo.id))
+  }
 
   return (
     <section aria-label="Anexos do prontuário" className="space-y-3 pt-2 border-t border-gray-100">
@@ -30,6 +49,7 @@ export function ListaAnexosLeitura({ anexosBrutos }: { anexosBrutos: unknown }) 
         {anexos.map((anexo) => {
           const ehImagem = (anexo.tipo || '').toLowerCase().startsWith('image/')
           const ehPdf = (anexo.tipo || '').toLowerCase().includes('pdf')
+          const analiseSalva = getAnaliseSalvaPorAnexo(analisesExamesIaBruto, anexo.id)
           return (
             <li
               key={anexo.id}
@@ -64,9 +84,28 @@ export function ListaAnexosLeitura({ anexosBrutos }: { anexosBrutos: unknown }) 
                   {formatarTamanhoAnexo(anexo.tamanho)}
                   {anexo.data ? ` · ${formatarDataCurta(anexo.data)}` : ''}
                 </p>
+                {analiseSalva && (
+                  <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#704F1D] bg-[#FDF9F0] border border-[#DFBF8E]/60 rounded-full px-2 py-0.5">
+                    <BrainCircuit className="h-3 w-3" /> Análise IA disponível
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {analiseSalva && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => abrirAnalise(anexo)}
+                    className="h-8 px-2 text-[11px] font-semibold text-[#8C6527] hover:text-[#704F1D] hover:bg-[#FDF9F0]"
+                    aria-label={`Ver análise com IA do exame ${anexo.nome}`}
+                    title="Ver análise com IA"
+                  >
+                    <BrainCircuit className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline ml-1">Análise IA</span>
+                  </Button>
+                )}
                 {ehPdf && (
                   <Button
                     type="button"
@@ -96,6 +135,17 @@ export function ListaAnexosLeitura({ anexosBrutos }: { anexosBrutos: unknown }) 
           )
         })}
       </ul>
+
+      {/* Painel da análise IA em modo LEITURA (sem "Incluir no prontuário"). */}
+      {itemPainel && (
+        <PainelAnaliseExame
+          item={itemPainel}
+          etapa="pronto"
+          modoLeitura
+          onIncluirNoProntuario={() => {}}
+          onFechar={() => setItemPainel(null)}
+        />
+      )}
 
       {/* Preview de imagem em overlay simples (foco, Escape e foco devolvido). */}
       {preview && (

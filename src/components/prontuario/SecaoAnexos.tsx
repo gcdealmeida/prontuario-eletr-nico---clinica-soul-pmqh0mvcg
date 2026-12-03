@@ -40,6 +40,9 @@ interface SecaoAnexosProps {
   analisesExamesIaBruto?: unknown
   /** Insere o texto extraído no conteúdo da avaliação em edição. */
   onIncluirConteudo?: (texto: string) => void
+  /** Chamado quando o hook backend confirma uma análise nova, para o pai
+   * sincronizar `analises_exames_ia` no formData (evita sobrescrever ao salvar). */
+  onAnaliseSalva?: (item: AnaliseExameIaItem) => void
 }
 
 function ehImagem(tipo: string): boolean {
@@ -61,6 +64,7 @@ export function SecaoAnexos({
   avaliacaoId,
   analisesExamesIaBruto,
   onIncluirConteudo,
+  onAnaliseSalva,
 }: SecaoAnexosProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [processando, setProcessando] = useState(false)
@@ -103,11 +107,12 @@ export function SecaoAnexos({
     setAnexoEmAnalise(null)
     clearTimeout(timerEtapa)
     if (!res.ok) {
-      setErroAnalise(res.erro)
+      setErroAnalise('erro' in res ? res.erro : 'Falha na análise do exame.')
       return
     }
     setItemPainel(res.analise)
     setPainelAnexoId(anexo.id)
+    onAnaliseSalva?.(res.analise)
   }
 
   const handleArquivosSelecionados = async (arquivos: FileList | null) => {

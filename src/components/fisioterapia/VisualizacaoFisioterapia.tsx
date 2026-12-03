@@ -1580,7 +1580,10 @@ export const VisualizacaoFisioterapia: React.FC<VisualizacaoFisioterapiaProps> =
       {/* Anexos do prontuário (abrir/baixar) — oculto na impressão */}
       {anexosProntuario.length > 0 && (
         <div className="print:hidden">
-          <ListaAnexosLeitura anexosBrutos={anexosProntuario} />
+          <ListaAnexosLeitura
+            anexosBrutos={anexosProntuario}
+            analisesExamesIaBruto={avaliacao.analises_exames_ia}
+          />
         </div>
       )}
     </div>

@@ -68,6 +68,8 @@ export default function AvaliacaoDetalhe() {
   const [preparandoImpressao, setPreparandoImpressao] = useState(false)
   const printTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [anexosProntuario, setAnexosProntuario] = useState<ReturnType<typeof normalizarAnexos>>([])
+  // Análises IA de exames salvas no campo JSON `analises_exames_ia` (migration 0080).
+  const [analisesExamesIaBruto, setAnalisesExamesIaBruto] = useState<unknown>(null)
 
   useEffect(() => {
     if (tabParam && (tabParam === 'avaliacao' || tabParam === 'evolucoes')) {
@@ -83,6 +85,7 @@ export default function AvaliacaoDetalhe() {
       .then((res) => {
         setAvaliacao(res)
         setAnexosProntuario(normalizarAnexos(res?.anexos))
+        setAnalisesExamesIaBruto(res?.analises_exames_ia ?? null)
         if (res?.paciente_id) {
           getEvolucoesByPaciente(res.paciente_id)
             .then((evos) => {
@@ -670,7 +673,10 @@ export default function AvaliacaoDetalhe() {
               a remoção fica no modo de edição em /prontuarios/novo?edit=...) */}
           {anexosProntuario.length > 0 && (
             <div className="print:hidden">
-              <ListaAnexosLeitura anexosBrutos={anexosProntuario} />
+              <ListaAnexosLeitura
+                anexosBrutos={anexosProntuario}
+                analisesExamesIaBruto={analisesExamesIaBruto}
+              />
             </div>
           )}
 
