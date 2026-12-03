@@ -2,7 +2,7 @@
   "name": "clinica-soul-prontuario",
   "description": "Sistema de Avaliação e Prontuário Eletrônico da Clínica SOUL",
   "private": true,
-  "version": "0.0.221",
+  "version": "0.0.222",
   "type": "module",
   "scripts": {
     "start": "vite dev",
