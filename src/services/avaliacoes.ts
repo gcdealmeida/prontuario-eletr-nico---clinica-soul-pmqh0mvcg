@@ -75,6 +75,15 @@ export async function filtrarAvaliacoesPorPerfil<
   } | null
   if (!user) return []
   const role = (user.role || '').toLowerCase()
+  const email = (
+    (pb.authStore.record as unknown as { email?: string } | null)?.email || ''
+  ).toLowerCase()
+  // Gestores (adm, admin, secretaria e e-mails master) veem todas as avaliações.
+  const gestor =
+    ['adm', 'admin', 'secretaria'].includes(role) ||
+    email === 'gcdealmeida@gmail.com' ||
+    email === 'guivemax@hotmail.com'
+  if (gestor) return lista
   const isProfissional =
     role === 'profissional' || (role === 'professional' && user.access_status === 'approved')
   if (!isProfissional) return lista

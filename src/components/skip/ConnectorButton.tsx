@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { useAuth } from '@/contexts/AuthContext'
 import {
   ConnectPopupBlockedError,
   connect,
@@ -8,18 +9,34 @@ import {
   type ConnectorStatus,
 } from '../../lib/skipConnectors'
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/**
+ * Mensagens em inglês vindas da plataforma são traduzidas aqui: nunca mostramos
+ * a mensagem crua ao usuário.
+ */
+const traduzirErroConector = (mensagem: string): string => {
+  if (/sign in to use connectors/i.test(mensagem)) {
+    return 'Faça login no app para conectar sua conta Google.'
+  }
+  return mensagem
+}
+
+const errorText = (error: unknown) =>
+  traduzirErroConector(error instanceof Error ? error.message : String(error))
 
 /** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Chamado após conectar com sucesso (não ao desconectar). */
+  onConnected?: () => void
 }) {
+  const { isAuthenticated, isLoading } = useAuth()
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +44,8 @@ export function ConnectorButton({
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
 
   useEffect(() => {
+    // Sem sessão restaurada a plataforma responde 401: só consulta logado.
+    if (isLoading || !isAuthenticated) return
     let cancelled = false
     // Another toolkit: forget the previous one's status (the button stays
     // disabled until this one's arrives) so a click can't act on stale state.
@@ -42,11 +61,12 @@ export function ConnectorButton({
     return () => {
       cancelled = true
     }
-  }, [toolkit])
+  }, [toolkit, isLoading, isAuthenticated])
 
   // Back from the consent window (a framed app connects in a new one): refresh
   // the status in place, without resetting it, so the button shows the change.
   useEffect(() => {
+    if (isLoading || !isAuthenticated) return
     let cancelled = false
     const refresh = () => {
       listConnectors()
@@ -62,7 +82,7 @@ export function ConnectorButton({
       cancelled = true
       window.removeEventListener('focus', refresh)
     }
-  }, [toolkit])
+  }, [toolkit, isLoading, isAuthenticated])
 
   const onClick = async () => {
     setBusy(true)
@@ -74,6 +94,7 @@ export function ConnectorButton({
         setStatus('not_connected')
       } else {
         await connect(toolkit)
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

@@ -353,10 +353,9 @@ Responda estritamente com um JSON válido no formato:
           heuristico &&
           (heuristico.hipotese_diagnostica || heuristico.fundamentacao_cientifica)
         ) {
-          parsed = {
-            ...(parsed || {}),
-            ...heuristico,
-          }
+          // Object.assign em vez de spread: o runtime do hook não tem o helper
+          // __spreadValues que o empacotamento injeta para `...` em objetos.
+          parsed = Object.assign({}, parsed || {}, heuristico)
         }
       }
 
