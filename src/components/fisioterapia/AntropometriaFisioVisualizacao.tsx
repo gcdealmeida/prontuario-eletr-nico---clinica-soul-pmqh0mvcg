@@ -82,7 +82,8 @@ export function AntropometriaFisioVisualizacao({
         <div className="space-y-3">
           <p className="text-gray-700">
             Sexo: {sexo === 'feminino' ? 'Feminino' : sexo === 'masculino' ? 'Masculino' : '—'} ·
-            Idade: {antropometria.idade || '—'} anos · Protocolo: {protocolo} dobras
+            Idade: {antropometria.idade || '—'} anos · Peso: {antropometria.peso_kg || '—'} kg ·
+            Altura: {antropometria.altura_cm || '—'} cm · Protocolo: {protocolo} dobras
           </p>
 
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
@@ -170,6 +171,10 @@ export function AntropometriaFisioVisualizacao({
 
       {metodo === 'bioimpedancia' && (
         <div className="space-y-3">
+          <p className="text-gray-700">
+            Idade: {antropometria.idade || '—'} anos · Peso: {antropometria.peso_kg || '—'} kg ·
+            Altura: {antropometria.altura_cm || '—'} cm
+          </p>
           <dl className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {CAMPOS_BIOIMPEDANCIA.map((c) => (
               <div key={c.id} className="rounded-xl bg-white border border-gray-200 p-2.5">

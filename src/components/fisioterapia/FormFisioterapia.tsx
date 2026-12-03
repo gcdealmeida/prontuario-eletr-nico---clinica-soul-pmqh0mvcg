@@ -22,6 +22,7 @@ import { Etapa5Complementares } from './Etapa5Complementares'
 import { Etapa6Anexos } from './Etapa6Anexos'
 import { Etapa7ConclusaoIa } from './Etapa7ConclusaoIa'
 import type { PacienteRecord, StatusAvaliacao } from '@/types/database'
+import { dadosIniciaisAntropometria } from '@/lib/antropometriaPreenchimento'
 
 interface FormFisioterapiaProps {
   formData: Record<string, any>
@@ -71,6 +72,14 @@ export const FormFisioterapia: React.FC<FormFisioterapiaProps> = ({
 }) => {
   const [internalEtapa, setInternalEtapa] = React.useState(1)
   const etapaAtual = controlledEtapa !== undefined ? controlledEtapa : internalEtapa
+
+  // Dados iniciais (peso/altura/idade) da Etapa 1, para pré-preencher a
+  // Avaliação Antropométrica da Etapa 5 — calculados a partir do que já está
+  // em memória (anamnese + data da avaliação), sem nova consulta ao banco.
+  const dadosIniciaisAntro = React.useMemo(
+    () => dadosIniciaisAntropometria(formData, paciente),
+    [formData.anamnese_detalhada, formData.data_avaliacao, paciente?.data_nascimento],
+  )
 
   const setEtapa = (novaEtapa: number) => {
     if (onEtapaChange) {
@@ -163,7 +172,13 @@ export const FormFisioterapia: React.FC<FormFisioterapiaProps> = ({
           />
         )}
         {etapaAtual === 4 && <Etapa4TestesEspeciais formData={formData} onChange={onChange} />}
-        {etapaAtual === 5 && <Etapa5Complementares formData={formData} onChange={onChange} />}
+        {etapaAtual === 5 && (
+          <Etapa5Complementares
+            formData={formData}
+            onChange={onChange}
+            dadosIniciais={dadosIniciaisAntro}
+          />
+        )}
         {etapaAtual === 6 && (
           <Etapa6Anexos
             formData={formData}

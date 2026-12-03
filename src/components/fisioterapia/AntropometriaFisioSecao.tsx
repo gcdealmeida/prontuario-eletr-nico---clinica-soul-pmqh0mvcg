@@ -14,6 +14,10 @@ import {
   type SexoAntropometria,
 } from '@/lib/antropometriaPollock'
 import type { AntropometriaFisio } from '@/types/database'
+import {
+  dadosIniciaisAntropometria,
+  type DadosIniciaisAntropometria,
+} from '@/lib/antropometriaPreenchimento'
 
 type Bioimpedancia = NonNullable<AntropometriaFisio['bioimpedancia']>
 
@@ -22,6 +26,8 @@ interface AntropometriaFisioSecaoProps {
   antropometria: AntropometriaFisio | undefined
   /** Recebe o objeto completo da antropometria a cada alteração. */
   onChange: (valor: AntropometriaFisio) => void
+  /** Dados iniciais (peso/altura/idade) vindos da Etapa 1, para pré-preencher campos vazios. */
+  dadosIniciais?: DadosIniciaisAntropometria
 }
 
 const CAMPOS_BIOIMPEDANCIA: Array<{ id: keyof Omit<Bioimpedancia, 'anexo'>; label: string }> = [
@@ -41,11 +47,23 @@ const classeSelect =
  * de % de gordura por Pollock) ou exame de bioimpedância (dados manuais e/ou
  * exame anexado). Os dados ficam no campo JSON `antropometria` da avaliação.
  */
-export function AntropometriaFisioSecao({ antropometria, onChange }: AntropometriaFisioSecaoProps) {
+export function AntropometriaFisioSecao({
+  antropometria,
+  onChange,
+  dadosIniciais,
+}: AntropometriaFisioSecaoProps) {
   const antro: AntropometriaFisio = antropometria || {}
   const bio: Partial<Bioimpedancia> = antro.bioimpedancia || {}
   const [anexando, setAnexando] = useState(false)
   const [erroAnexo, setErroAnexo] = useState<string | null>(null)
+
+  // Pré-preenchimento: só onde o campo está VAZIO — o que já foi digitado ou
+  // salvo (inclusive edições manuais) nunca é sobrescrito.
+  const valorComInicial = (salvo: string | undefined, inicial?: string): string =>
+    salvo != null && String(salvo).trim() !== '' ? String(salvo) : inicial || ''
+  const valorIdade = valorComInicial(antro.idade, dadosIniciais?.idade)
+  const valorPeso = valorComInicial(antro.peso_kg, dadosIniciais?.peso_kg)
+  const valorAltura = valorComInicial(antro.altura_cm, dadosIniciais?.altura_cm)
 
   const patch = (p: Partial<AntropometriaFisio>) => onChange({ ...antro, ...p })
   const patchBio = (p: Partial<Bioimpedancia>) => patch({ bioimpedancia: { ...bio, ...p } })
@@ -54,10 +72,12 @@ export function AntropometriaFisioSecao({ antropometria, onChange }: Antropometr
   const sexo: SexoAntropometria | null =
     antro.sexo === 'feminino' ? 'feminino' : antro.sexo === 'masculino' ? 'masculino' : null
   const camposDobras = dobrasDoProtocolo(sexo ?? 'masculino', protocolo)
+  // O cálculo usa o valor EFETIVO dos campos (salvo ou pré-preenchido da Etapa 1),
+  // então o % de gordura já aparece com os dados iniciais sem digitar nada.
   const resultado = calcularPollock({
     sexo: antro.sexo,
     protocolo: antro.protocolo,
-    idade: antro.idade,
+    idade: valorIdade,
     dobras: antro.dobras,
   })
 
@@ -165,8 +185,13 @@ export function AntropometriaFisioSecao({ antropometria, onChange }: Antropometr
                     id="antro-idade"
                     inputMode="numeric"
                     autoComplete="off"
-                    value={antro.idade || ''}
+                    value={valorIdade}
                     onChange={(e) => patch({ idade: e.target.value })}
+                    title={
+                      dadosIniciais?.idade && !antro.idade
+                        ? 'Pré-preenchido com a idade calculada na Etapa 1 — editável'
+                        : undefined
+                    }
                     className="h-9 rounded-xl"
                   />
                 </div>
@@ -186,6 +211,40 @@ export function AntropometriaFisioSecao({ antropometria, onChange }: Antropometr
 
               <div>
                 <h5 className="text-xs font-bold text-gray-700 mb-2">Dobras cutâneas (mm)</h5>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="antro-peso">Peso (kg)</Label>
+                    <Input
+                      id="antro-peso"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={valorPeso}
+                      onChange={(e) => patch({ peso_kg: e.target.value })}
+                      title={
+                        dadosIniciais?.peso_kg && !antro.peso_kg
+                          ? 'Pré-preenchido com o peso da Etapa 1 — editável'
+                          : undefined
+                      }
+                      className="h-9 rounded-xl"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="antro-altura">Altura (cm)</Label>
+                    <Input
+                      id="antro-altura"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={valorAltura}
+                      onChange={(e) => patch({ altura_cm: e.target.value })}
+                      title={
+                        dadosIniciais?.altura_cm && !antro.altura_cm
+                          ? 'Pré-preenchida com a altura da Etapa 1 — editável'
+                          : undefined
+                      }
+                      className="h-9 rounded-xl"
+                    />
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {camposDobras.map((c) => (
                     <div key={c.id} className="space-y-1.5">

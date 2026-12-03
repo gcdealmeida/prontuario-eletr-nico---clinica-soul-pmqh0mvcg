@@ -14,6 +14,7 @@ import {
 } from '@/lib/fisioterapiaModel'
 import type { SecoesComplementaresFisio } from '@/types/database'
 import { AntropometriaFisioSecao } from '@/components/fisioterapia/AntropometriaFisioSecao'
+import type { DadosIniciaisAntropometria } from '@/lib/antropometriaPreenchimento'
 import {
   Layers,
   Plus,
@@ -33,11 +34,14 @@ import {
 interface Etapa5ComplementaresProps {
   formData: Record<string, any>
   onChange: (field: string, value: any) => void
+  /** Dados iniciais (peso/altura/idade) da Etapa 1 para a antropometria. */
+  dadosIniciais?: DadosIniciaisAntropometria
 }
 
 export const Etapa5Complementares: React.FC<Etapa5ComplementaresProps> = ({
   formData,
   onChange,
+  dadosIniciais,
 }) => {
   const comp: SecoesComplementaresFisio = formData.secoes_complementares || {}
 
@@ -273,6 +277,7 @@ export const Etapa5Complementares: React.FC<Etapa5ComplementaresProps> = ({
       <AntropometriaFisioSecao
         antropometria={formData.antropometria}
         onChange={(valor) => onChange('antropometria', valor)}
+        dadosIniciais={dadosIniciais}
       />
 
       {/* 1. BERG BALANCE SCALE */}
