@@ -19,6 +19,7 @@ import {
 } from '@/lib/fisioterapiaModel'
 import { getFileUrl } from '@/services/avaliacoes'
 import { ListaAnexosLeitura } from '@/components/prontuario/ListaAnexosLeitura'
+import { AntropometriaFisioVisualizacao } from './AntropometriaFisioVisualizacao'
 import { normalizarAnexos } from '@/services/anexos'
 import { SecaoIdentificacaoEditavel } from './SecaoIdentificacaoEditavel'
 import { TabelaDinamometria } from './TabelaDinamometria'
@@ -693,6 +694,9 @@ export const VisualizacaoFisioterapia: React.FC<VisualizacaoFisioterapiaProps> =
           </div>
         )}
       </div>
+
+      {/* 5a. AVALIAÇÃO ANTROPOMÉTRICA (Pollock ou bioimpedância + anexo) */}
+      <AntropometriaFisioVisualizacao antropometria={avaliacao.antropometria} />
 
       {/* 5. SEÇÕES COMPLEMENTARES */}
       {comp &&

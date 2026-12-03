@@ -80,7 +80,13 @@ export function formatarNumeroAntropometria(valor: number, casas = 1): string {
 }
 
 export type ResultadoPollock =
-  | { ok: true; somaDobras: number; densidade: number; percentualGordura: number }
+  | {
+      ok: true
+      faltando: string[]
+      somaDobras: number
+      densidade: number
+      percentualGordura: number
+    }
   | { ok: false; faltando: string[] }
 
 export function calcularPollock(params: {
@@ -119,5 +125,5 @@ export function calcularPollock(params: {
   }
 
   const percentualGordura = (4.95 / densidade - 4.5) * 100
-  return { ok: true, somaDobras: soma, densidade, percentualGordura }
+  return { ok: true, faltando: [], somaDobras: soma, densidade, percentualGordura }
 }
