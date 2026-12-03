@@ -84,7 +84,8 @@ export async function analisarExameComIa(params: {
       return { ok: false, erro: 'Sessão expirada. Faça login novamente para analisar o exame.' }
     }
 
-    const res = await fetch('/backend/v1/anexos/analise-exame', {
+    const base = import.meta.env.VITE_POCKETBASE_URL || ''
+    const res = await fetch(`${base}/backend/v1/anexos/analise-exame`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
