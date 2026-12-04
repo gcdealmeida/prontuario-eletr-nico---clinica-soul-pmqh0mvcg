@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,10 +15,14 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Chamado quando o toolkit fica conectado (inclusive ao voltar da janela
+   * de consentimento) — usado, p. ex., pelo CartaoGoogleAgenda. */
+  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -43,6 +47,14 @@ export function ConnectorButton({
       cancelled = true
     }
   }, [toolkit])
+
+  // Avisa o pai quando a conexão fica ativa. Ref evita depender da identidade
+  // da callback no efeito (o pai pode recriá-la a cada render).
+  const onConnectedRef = useRef(onConnected)
+  onConnectedRef.current = onConnected
+  useEffect(() => {
+    if (status === 'connected') onConnectedRef.current?.()
+  }, [status])
 
   // Back from the consent window (a framed app connects in a new one): refresh
   // the status in place, without resetting it, so the button shows the change.
