@@ -84,7 +84,18 @@ routerAdd(
       }
 
       // A visão às vezes responde exatamente a frase de recusa (com ou sem
-      // acento) ou um texto minúsculo — nenhum dos dois serve como extração.
+      // acento) ou um TEXTO PARAFRASEADO da recusa ("Não foi possível ler o
+      // documento...", "Não consegui ler as informações...", "Laudo ilegível")
+      // — nenhum deles serve como extração: são recusas, não conteúdo.
+      // Todos os termos são comparados SEM acento (NFD) para pegar as variantes.
+      const RECUSAS_ILEGIVEL = [
+        'DOCUMENTO ILEGIVEL',
+        'NAO FOI POSSIVEL',
+        'NAO CONSEGUI LER',
+        'NAO CONSIGO LER',
+        'NAO LEGIVEL',
+        'ILEGIVEL',
+      ]
       const semConteudoUtil = (txt) => {
         const t = (txt || '').trim()
         if (t.length < 40) return true
@@ -92,7 +103,7 @@ routerAdd(
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .toUpperCase()
-        return semAcento.includes('DOCUMENTO ILEGIVEL')
+        return RECUSAS_ILEGIVEL.some((r) => semAcento.includes(r))
       }
 
       const extImagens = ['jpg', 'jpeg', 'png', 'webp']
@@ -221,10 +232,15 @@ routerAdd(
             fileExt = (fileName.split('.').pop() || '').toLowerCase()
           }
           try {
-            const docRes = $documents.toMarkdown({
-              record: anexoRec,
-              field: 'arquivo',
-            })
+            // O campo FILE pode ter vários arquivos: sem filename a extração
+            // falha com "anexos_exames holds N files — pass filename to choose one".
+            const arquivosAnexo = anexoRec.getString('arquivo') || ''
+            const primeiroArquivo = arquivosAnexo.split(',')[0].trim()
+            const docRes = $documents.toMarkdown(
+              primeiroArquivo
+                ? { record: anexoRec, field: 'arquivo', filename: primeiroArquivo }
+                : { record: anexoRec, field: 'arquivo' },
+            )
             fileContentMarkdown = (docRes.markdown || '').trim()
             isTruncated = !!docRes.truncated
             console.log(

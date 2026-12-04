@@ -73,7 +73,18 @@ routerAdd(
       const mesclarExtracao = body.mesclar_extracao === true
 
       // A visão às vezes responde exatamente a frase de recusa (com ou sem
-      // acento) ou um texto minúsculo — nenhum dos dois serve como extração.
+      // acento) ou um TEXTO PARAFRASEADO da recusa ("Não foi possível ler o
+      // documento...", "Não consegui ler as informações...", "Laudo ilegível")
+      // — nenhum deles serve como extração: são recusas, não conteúdo.
+      // Todos os termos são comparados SEM acento (NFD) para pegar as variantes.
+      const RECUSAS_ILEGIVEL = [
+        'DOCUMENTO ILEGIVEL',
+        'NAO FOI POSSIVEL',
+        'NAO CONSEGUI LER',
+        'NAO CONSIGO LER',
+        'NAO LEGIVEL',
+        'ILEGIVEL',
+      ]
       const semConteudoUtil = (txt) => {
         const t = (txt || '').trim()
         if (t.length < 40) return true
@@ -81,7 +92,7 @@ routerAdd(
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .toUpperCase()
-        return semAcento.includes('DOCUMENTO ILEGIVEL')
+        return RECUSAS_ILEGIVEL.some((r) => semAcento.includes(r))
       }
 
       const temArquivo = arquivoBase64.startsWith('data:') || paginasBase64.length > 0
@@ -110,6 +121,24 @@ routerAdd(
             if (achados.length > 0) anexoRec = achados[0]
           } catch (anexoErr) {
             console.log('[analise-exame] Busca do anexo em avaliacao_anexos falhou:', anexoErr)
+          }
+        }
+        // O registro pode ainda não existir no momento da chamada (o anexo só é
+        // gravado no SALVAR da avaliação; "Analisar com IA" pode vir antes):
+        // fallback por avaliacao_id + nome do arquivo cobre esse vão.
+        if (!anexoRec && avaliacaoId && nomeArquivo) {
+          try {
+            const achadosPorNome = $app.findRecordsByFilter(
+              'avaliacao_anexos',
+              'avaliacao_id = {:aid} && nome = {:nome}',
+              '-created',
+              1,
+              0,
+              { aid: avaliacaoId, nome: nomeArquivo },
+            )
+            if (achadosPorNome.length > 0) anexoRec = achadosPorNome[0]
+          } catch (nomeErr) {
+            console.log('[analise-exame] Busca do anexo por avaliacao_id+nome falhou:', nomeErr)
           }
         }
         if (anexoRec) {
@@ -154,10 +183,15 @@ routerAdd(
       // anexos_ia.js: $documents.toMarkdown({ record, field }).
       if (!conteudoMarkdown && anexoRec) {
         try {
-          const docRes = $documents.toMarkdown({
-            record: anexoRec,
-            field: CAMPO_ARQUIVO_ANEXOS,
-          })
+          // O campo FILE pode ter vários arquivos (anexos múltiplos no mesmo
+          // registro): sem filename a extração falha com "holds N files".
+          const arquivosAnexo = anexoRec.getString('arquivo') || ''
+          const primeiroArquivo = arquivosAnexo.split(',')[0].trim()
+          const docRes = $documents.toMarkdown(
+            primeiroArquivo
+              ? { record: anexoRec, field: CAMPO_ARQUIVO_ANEXOS, filename: primeiroArquivo }
+              : { record: anexoRec, field: CAMPO_ARQUIVO_ANEXOS },
+          )
           conteudoMarkdown = (docRes.markdown || '').trim()
           if (docRes.truncated) {
             avisos.push('Documento extenso — parte do texto pode ter sido resumida.')
@@ -273,8 +307,12 @@ routerAdd(
       }
 
       if (!conteudoMarkdown) {
+        // paginasVisao vive dentro do bloco (c); aqui só interessa se houve
+        // TENTATIVA de leitura por imagem (payload com páginas/base64 ou um
+        // anexo cujo FILE foi tentado) para escolher a mensagem em PT.
+        const houveTentativaImagem = paginasBase64.length > 0 || !!anexoRec
         let motivo422
-        if (paginasVisao.length > 0) {
+        if (houveTentativaImagem) {
           motivo422 =
             'A IA não conseguiu ler o conteúdo deste exame, mesmo lendo as páginas convertidas em imagem e tentando transcrever o que é legível. Clique em "Tentar novamente"; se persistir, o escaneamento pode estar de baixa qualidade — anexe fotos nítidas e bem iluminadas do laudo (JPG/PNG).'
         } else {
