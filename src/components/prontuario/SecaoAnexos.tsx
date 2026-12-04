@@ -356,11 +356,15 @@ export function SecaoAnexos({
             etapa={etapaPainel}
             erro={erroAnalise}
             progresso={progressoImagens}
+            onTentarNovamente={
+              anexoPainel && falhouSemTexto ? () => handleAnalisar(anexoPainel, true) : undefined
+            }
             onIncluirNoProntuario={(texto) => onIncluirConteudo?.(texto)}
             onFechar={() => {
               setPainelAnexoId(null)
               setItemPainel(null)
               setErroAnalise(undefined)
+              setFalhouSemTexto(false)
             }}
           />
         )

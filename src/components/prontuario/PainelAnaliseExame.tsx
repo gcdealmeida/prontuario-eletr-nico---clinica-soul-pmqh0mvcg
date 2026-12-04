@@ -19,6 +19,8 @@ interface PainelAnaliseExameProps {
   progresso?: string
   /** Modo leitura (detalhe do prontuário): esconde "Incluir no prontuário". */
   modoLeitura?: boolean
+  /** Mostra "Tentar novamente" no estado de erro (refaz a análise por imagens). */
+  onTentarNovamente?: () => void
   onIncluirNoProntuario: (texto: string) => void
   onFechar: () => void
 }
@@ -36,6 +38,7 @@ export function PainelAnaliseExame({
   erro,
   progresso,
   modoLeitura = false,
+  onTentarNovamente,
   onIncluirNoProntuario,
   onFechar,
 }: PainelAnaliseExameProps) {
@@ -104,6 +107,16 @@ export function PainelAnaliseExame({
             <p className="text-[11px] text-red-600 mt-1">
               O prontuário não foi alterado — você pode tentar novamente ou salvar normalmente.
             </p>
+            {onTentarNovamente && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onTentarNovamente}
+                className="mt-2 rounded-xl h-8 px-3 text-[11px] font-bold bg-[#8C6527] hover:bg-[#704F1D] text-white shadow-xs flex items-center gap-1.5"
+              >
+                Tentar novamente
+              </Button>
+            )}
           </div>
         </div>
       ) : (
