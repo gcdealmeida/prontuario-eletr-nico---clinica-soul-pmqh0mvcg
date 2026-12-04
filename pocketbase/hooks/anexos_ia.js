@@ -250,7 +250,7 @@ routerAdd(
       //    texto extraível (PDF escaneado), OU o texto extraído veio vazio.
       // ------------------------------------------------------------------
       if (!fileContentMarkdown && paginasBase64.length > 0) {
-        try {
+        const tentarVisao = (instrucao) => {
           const conteudo = [
             {
               type: 'text',
@@ -261,52 +261,79 @@ routerAdd(
                 (paginasBase64.length > 1
                   ? 'São ' + paginasBase64.length + ' páginas do mesmo documento, em ordem. '
                   : '') +
-                'EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta (leitura de documento escaneado ou fotografado). Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade ou nitidez da imagem. Se estiver ilegível, diga apenas "DOCUMENTO ILEGIVEL". Idioma: Português (Brasil).',
+                instrucao,
             },
           ]
           for (let p = 0; p < paginasBase64.length; p++) {
             conteudo.push({ type: 'image_url', image_url: { url: paginasBase64[p] } })
           }
-
-          const replyVisao = $ai.chat({
+          return $ai.chat({
             model: 'fast',
-            maxTokens: 3000,
+            maxTokens: 6000,
             messages: [
               {
                 role: 'system',
                 content:
-                  'Você é um leitor universal de documentos clínicos da Clínica SOUL. Analise cuidadosamente as imagens/anexos e EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta.',
+                  'Você é um leitor universal de documentos clínicos da Clínica SOUL. Analise cuidadosamente as imagens/anexos e EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade ou nitidez da imagem. Idioma: Português (Brasil).',
               },
               { role: 'user', content: conteudo },
             ],
           })
-          const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
-          if (brutoVisao && !semConteudoUtil(brutoVisao)) {
-            fileContentMarkdown = brutoVisao
-            console.log(
-              '[anexos-ia] Leitura por visão usada (' +
-                (fileExt || 'arquivo') +
-                ', ' +
-                paginasBase64.length +
-                ' pág.): ' +
-                fileName +
-                ' — ' +
-                brutoVisao.length +
-                ' chars',
-            )
-          } else {
-            console.log(
-              '[anexos-ia] Visão multimodal sem conteúdo útil para ' +
-                fileName +
-                ' (resposta: ' +
-                (brutoVisao ? brutoVisao.slice(0, 120) : '(vazio)') +
-                ')',
-            )
-          }
+        }
+
+        // 1ª tentativa: transcrição fiel completa da página
+        let brutoVisao = ''
+        try {
+          const replyVisao = tentarVisao(
+            'EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta (leitura de documento escaneado ou fotografado). Se NADA estiver legível, diga apenas "DOCUMENTO ILEGIVEL". Se PARTE estiver legível, transcreva TUDO o que conseguir ler, mesmo que incompleto.',
+          )
+          brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
         } catch (visaoErr) {
           console.log(
             '[anexos-ia] Fallback de visão multimodal falhou (' + fileName + '):',
             visaoErr,
+          )
+        }
+
+        // 2ª tentativa (só quando a 1ª não trouxe conteúdo): leitura PARCIAL —
+        // transcreve o que for legível em vez de recusar a página inteira.
+        // Laudos reais quase nunca são 100% ilegíveis: um texto parcial já
+        // alimenta a extração fiel dos resultados.
+        if (!brutoVisao || semConteudoUtil(brutoVisao)) {
+          try {
+            const replyVisao2 = tentarVisao(
+              'Este documento pode estar parcialmente ilegível, mas NÃO desista: transcreva TODO e QUALQUER texto legível — cada título, número, valor, unidade, data e palavra que conseguir ler, na ordem do documento. Marque os trechos impossíveis de ler com [ilegível]. NUNCA responda apenas "DOCUMENTO ILEGIVEL" sem antes tentar transcrever o que é legível.',
+            )
+            const bruto2 = (replyVisao2.choices?.[0]?.message?.content || '').trim()
+            if (bruto2 && !semConteudoUtil(bruto2)) {
+              brutoVisao = bruto2
+              console.log('[anexos-ia] 2ª tentativa de visão recuperou conteúdo de ' + fileName)
+            }
+          } catch (visaoErr2) {
+            console.log('[anexos-ia] 2ª tentativa de visão falhou (' + fileName + '):', visaoErr2)
+          }
+        }
+
+        if (brutoVisao && !semConteudoUtil(brutoVisao)) {
+          fileContentMarkdown = brutoVisao
+          console.log(
+            '[anexos-ia] Leitura por visão usada (' +
+              (fileExt || 'arquivo') +
+              ', ' +
+              paginasBase64.length +
+              ' pág.): ' +
+              fileName +
+              ' — ' +
+              brutoVisao.length +
+              ' chars',
+          )
+        } else {
+          console.log(
+            '[anexos-ia] Visão multimodal sem conteúdo útil para ' +
+              fileName +
+              ' (resposta: ' +
+              (brutoVisao ? brutoVisao.slice(0, 120) : '(vazio)') +
+              ')',
           )
         }
       }
@@ -321,10 +348,10 @@ routerAdd(
             'Este PDF veio sem camada de texto (escaneado) e o navegador também não enviou as páginas convertidas em imagem. Clique em "Tentar novamente" — se persistir, feche e reabra o app, ou anexe fotos nítidas das páginas (JPG/PNG).'
         } else if (extImagens.includes(fileExt)) {
           motivo =
-            'Não foi possível ler a imagem enviada pela IA. Confira se a foto está nítida e completa e tente novamente.'
+            'Não foi possível ler a imagem enviada pela IA, mesmo após duas tentativas de transcrição. A leitura funciona melhor com foto NÍTIDA e BEM ILUMINADA do laudo (JPG/PNG): reanexe com uma foto direta da folha e clique em "Tentar novamente".'
         } else if (fileExt === 'pdf') {
           motivo =
-            'A IA não conseguiu ler as páginas deste documento. Verifique se o PDF contém texto ou imagem legível e tente novamente (ou preencha manualmente).'
+            'A IA não conseguiu ler as páginas deste PDF escaneado, mesmo tentando transcrever o que é legível. Tente "Tentar novamente"; se persistir, o escaneamento pode estar de baixa qualidade — anexe fotos nítidas e bem iluminadas das páginas (JPG/PNG).'
         } else {
           motivo =
             'Não foi possível extrair o conteúdo deste arquivo (' +

@@ -167,7 +167,13 @@ export const Etapa6Anexos: React.FC<Etapa6AnexosProps> = ({
           })),
       )
       if (resultadoLote.erro) {
-        falhas.push(resultadoLote.erro)
+        // Falha de LEITURA (documento ilegível) não derruba as demais páginas:
+        // acumula e segue, só reporta no aviso final.
+        if (!/413|431|too large|entidade|entity|payload/i.test(resultadoLote.erro)) {
+          falhas.push(resultadoLote.erro)
+        } else {
+          throw new Error(resultadoLote.erro)
+        }
       } else {
         resultados.push(resultadoLote.resumo || '')
         if (resultadoLote.dados) {

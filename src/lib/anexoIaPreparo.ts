@@ -17,7 +17,9 @@
  */
 
 const LARGURA_ALVO = 1400
-const LARGURAS = [1400, 1000, 900, 800]
+// Primeira tentativa em alta resolução (laudos escaneados de baixa qualidade
+// chegavam borrados a 1400px e a visão recusava com "DOCUMENTO ILEGIVEL").
+const LARGURAS = [2000, 1600, 1400, 1000, 800]
 const QUALIDADES = [0.7, 0.6, 0.5]
 const LIMITE_POR_PAGINA = 3 * 1024 * 1024 // 3 MB de data URL por página
 const MAX_PAGINAS_PDF = 4
@@ -166,7 +168,7 @@ async function rasterizarPaginaAdaptativa(
 ): Promise<string | null> {
   const base = page.getViewport({ scale: 1 })
   for (const largura of LARGURAS) {
-    const escala = Math.min(largura / base.width, 2.5)
+    const escala = Math.min(largura / base.width, 3.5)
     const viewport = page.getViewport({ scale: escala })
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.floor(viewport.width))

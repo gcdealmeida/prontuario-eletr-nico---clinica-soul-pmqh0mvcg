@@ -260,14 +260,20 @@ export async function reanalisarExamePorImagens(params: {
     }
   }
 
-  // 3. Reenviar 1 página por requisição (fila serializada), mesclando no final
+  // 3. Reenviar 1 página por requisição (fila serializada), mesclando no final.
+  //    Página com falha de LEITURA (documento_ilegivel) NÃO interrompe as
+  //    demais: só falha de payload/sessão (400/401/404/413) é fatal. No fim,
+  //    o texto acumulado das páginas lidas vence; sem nenhuma, devolve a
+  //    mensagem da pior falha + orientação de foto nítida.
   const analises: AnaliseExameIaItem[] = []
   let avisoFinal: string | undefined
-  for (let i = 0; i < paginas.length; i++) {
+  const falhas: string[] = []
+  const totalPaginas = paginas.length
+  for (let i = 0; i < totalPaginas; i++) {
     onProgresso?.(
-      `Lendo página ${i + 1} de ${paginas.length} pela IA${paginas.length > 1 ? ' — pode levar alguns segundos' : ''}...`,
+      `Lendo página ${i + 1} de ${totalPaginas} pela IA${totalPaginas > 1 ? ' — pode levar alguns segundos' : ''}...`,
     )
-    const ehUltima = i === paginas.length - 1
+    const ehUltima = i === totalPaginas - 1
     const res = await enfileirarComRetryIa(() =>
       chamarAnaliseExame({
         ...base,
@@ -277,12 +283,28 @@ export async function reanalisarExamePorImagens(params: {
         arquivo_base64: '',
         arquivo_base64s: [paginas[i]],
         // mescla a cada página; a última devolve o texto ACUMULADO
-        mesclar_extracao: i > 0 || !ehUltima ? true : paginas.length > 1,
+        mesclar_extracao: i > 0 || !ehUltima ? true : totalPaginas > 1,
       }),
     )
-    if (!res.ok || !res.analise) return res
-    analises.push(res.analise)
-    if (res.aviso) avisoFinal = res.aviso
+    if (res.ok && res.analise) {
+      analises.push(res.analise)
+      if (res.aviso) avisoFinal = res.aviso
+      continue
+    }
+    // Falha fatal de transporte/payload: não há o que tentar nas outras páginas
+    if (res.motivo && res.motivo !== 'documento_ilegivel') return res
+    falhas.push(res.erro || 'página não lida')
+  }
+  if (analises.length === 0) {
+    const detalhe = falhas.length > 0 ? falhas[0] : 'as páginas não puderam ser lidas'
+    return {
+      ok: false,
+      motivo: 'documento_ilegivel',
+      erro: `${detalhe} Se o laudo estiver muito apagado, anexe fotos NÍTIDAS e bem iluminadas das páginas (JPG/PNG) e analise novamente — nada foi alterado no prontuário.`,
+    }
+  }
+  if (falhas.length > 0) {
+    avisoFinal = `Atenção: ${falhas.length} de ${totalPaginas} página(s) não puderam ser lidas; a análise usa o que foi lido das demais.`
   }
   const final = analises[analises.length - 1]
   return { ok: true, analise: final, aviso: avisoFinal }

@@ -206,7 +206,7 @@ routerAdd(
               ? [arquivoBase64]
               : []
         if (paginasVisao.length > 0) {
-          try {
+          const tentarVisao = (instrucao) => {
             const conteudoVisao = [
               {
                 type: 'text',
@@ -217,20 +217,20 @@ routerAdd(
                   (paginasVisao.length > 1
                     ? 'São ' + paginasVisao.length + ' páginas do mesmo documento, em ordem. '
                     : '') +
-                  'Extraia TODO o texto visível.',
+                  instrucao,
               },
             ]
             for (let p = 0; p < paginasVisao.length; p++) {
               conteudoVisao.push({ type: 'image_url', image_url: { url: paginasVisao[p] } })
             }
-            const replyVisao = $ai.chat({
+            return $ai.chat({
               model: 'fast',
               maxTokens: 6000,
               messages: [
                 {
                   role: 'system',
                   content:
-                    'Você é um leitor universal de documentos clínicos da Clínica SOUL. EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade da imagem. Se estiver ilegível, diga apenas "DOCUMENTO ILEGIVEL". Idioma: Português (Brasil).',
+                    'Você é um leitor universal de documentos clínicos da Clínica SOUL. EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade da imagem. Idioma: Português (Brasil).',
                 },
                 {
                   role: 'user',
@@ -238,21 +238,52 @@ routerAdd(
                 },
               ],
             })
-            const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
-            if (brutoVisao && !semConteudoUtil(brutoVisao)) {
-              conteudoMarkdown = brutoVisao
-            }
+          }
+
+          // 1ª tentativa: transcrição fiel completa; se a IA recusar a página
+          // ("DOCUMENTO ILEGIVEL"), a 2ª pede leitura PARCIAL — transcrever
+          // tudo o que é legível em vez de desistir da página inteira.
+          let brutoVisao = ''
+          try {
+            const replyVisao = tentarVisao(
+              'Extraia TODO o texto visível com fidelidade absoluta. Se NADA estiver legível, diga apenas "DOCUMENTO ILEGIVEL". Se PARTE estiver legível, transcreva TUDO o que conseguir ler, mesmo que incompleto.',
+            )
+            brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
           } catch (visaoErr) {
             console.log('[analise-exame] Fallback de visão multimodal falhou:', visaoErr)
+          }
+          if (!brutoVisao || semConteudoUtil(brutoVisao)) {
+            try {
+              const replyVisao2 = tentarVisao(
+                'Este documento pode estar parcialmente ilegível, mas NÃO desista: transcreva TODO e QUALQUER texto legível — cada título, número, valor, unidade, data e palavra que conseguir ler, na ordem do documento. Marque os trechos impossíveis de ler com [ilegível]. NUNCA responda apenas "DOCUMENTO ILEGIVEL" sem antes tentar transcrever o que é legível.',
+              )
+              const bruto2 = (replyVisao2.choices?.[0]?.message?.content || '').trim()
+              if (bruto2 && !semConteudoUtil(bruto2)) {
+                brutoVisao = bruto2
+                console.log('[analise-exame] 2ª tentativa de visão recuperou conteúdo do exame')
+              }
+            } catch (visaoErr2) {
+              console.log('[analise-exame] 2ª tentativa de visão falhou:', visaoErr2)
+            }
+          }
+          if (brutoVisao && !semConteudoUtil(brutoVisao)) {
+            conteudoMarkdown = brutoVisao
           }
         }
       }
 
       if (!conteudoMarkdown) {
+        let motivo422
+        if (paginasVisao.length > 0) {
+          motivo422 =
+            'A IA não conseguiu ler o conteúdo deste exame, mesmo lendo as páginas convertidas em imagem e tentando transcrever o que é legível. Clique em "Tentar novamente"; se persistir, o escaneamento pode estar de baixa qualidade — anexe fotos nítidas e bem iluminadas do laudo (JPG/PNG).'
+        } else {
+          motivo422 =
+            'Este exame não tem texto embutido (típico de laudos escaneados, como ultrassons), e as páginas convertidas em imagem não chegaram na primeira tentativa. ' +
+            'Clique em "Tentar novamente": o arquivo será lido como imagem pela IA. Nada foi alterado no prontuário.'
+        }
         return e.json(422, {
-          error:
-            'Este exame não tem texto embutido (típico de laudos escaneados, como ultrassons) ou está ilegível, e as páginas convertidas em imagem não chegaram na primeira tentativa. ' +
-            'Clique em "Tentar novamente": o arquivo será lido como imagem pela IA. Nada foi alterado no prontuário.',
+          error: motivo422,
           motivo: 'documento_ilegivel',
         })
       }
