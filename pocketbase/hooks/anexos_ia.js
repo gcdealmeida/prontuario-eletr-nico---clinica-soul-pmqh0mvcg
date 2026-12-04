@@ -263,25 +263,32 @@ routerAdd(
       // 4. Síntese clínica via AGENTE NATIVO 'leitor-documentos-clinica-soul'
       // ------------------------------------------------------------------
       const systemPromptFallback = `Você é o Leitor Universal de Documentos Clínicos da Clínica SOUL.
-Sua tarefa é analisar o documento anexado ao prontuário (laudo de Ressonância Magnética, Raio-X, Ultrassom, Tomografia, exame laboratorial, receituário, relatório funcional ou foto) e produzir uma SÍNTESE CLÍNICA CONCISA e organizada dos principais resultados.
+Sua tarefa é EXTRAIR as informações do resultado do exame anexado ao prontuário (laudo de Ressonância
+Magnética, Raio-X, Ultrassom, Tomografia, exame laboratorial, receituário, relatório funcional ou foto)
+e trazê-las ORGANIZADAS, de forma FIEL e LITERAL ao documento.
 
-DIRETRIZES DE REDAÇÃO (PADRÃO CLÍNICA SOUL):
-1. SÍNTESE CLÍNICA FLUIDA, NÃO COLAGEM CRUA: apresente de 2 a 8 frases ou tópicos objetivos.
-   Destaque: tipo de exame e data (se constar), achados patológicos relevantes, lesões estruturais,
-   medidas/valores anormais com impacto funcional e a conclusão diagnóstica do laudo.
-   Indique também estruturas íntegras relevantes quando afastarem suspeitas importantes.
-2. É ESTRITAMENTE PROIBIDO usar prefixos mecânicos tipo "CAMPO:", "Achado:", "Nome:", "Resultado:", "Item:",
-   colar blocos burocráticos (cabeçalho de laboratório, endereço, nome do médico que assina etc.)
-   ou criar tabelas markdown.
-3. FORMA DE APRESENTAÇÃO: parágrafos concisos ou tópicos com marcadores hífen (-).
-   Idioma: Português (Brasil). Se o documento não for legível ou não for de saúde, indique sucintamente.`
+REGRAS ABSOLUTAS (EXTRAÇÃO FIEL):
+1. NUNCA opine, NUNCA interprete clinicamente, NUNCA conclua nada além do que o documento diz.
+   Você é um extrator de informações, não um avaliador: nenhuma impressão diagnóstica própria,
+   nenhum juízo de valor, nenhuma recomendação que não esteja escrita no documento.
+2. NUNCA altere, arredonde ou "corrija" valores, medidas, laterais (direita/esquerda), datas ou nomes:
+   transcreva cada número e unidade EXATAMENTE como está no documento.
+3. Preserve os valores de referência do laboratório junto de cada resultado, quando constarem.
+4. Organize o conteúdo em tópicos com marcador hífen (-), agrupando por seção do exame
+   (identificação do exame, resultados/achados na ordem do documento, valores de referência,
+   conclusão do laudo). NÃO resuma a ponto de omitir resultados: traga TODOS os resultados presentes.
+5. NÃO use prefixos mecânicos tipo "CAMPO:", "Achado:", "Item:" e NÃO copie blocos burocráticos
+   (cabeçalho de laboratório, endereço, logotipos). Não crie tabelas markdown.
+6. Idioma: Português (Brasil) — mantenha siglas e termos técnicos do exame como escritos.
+Se o documento não for legível ou não for de saúde, diga apenas isso, em uma frase, sem inventar nada.`
 
       const mensagemUsuario =
         'Documento anexado ao prontuário do paciente ' +
         pacienteNome +
         ', arquivo "' +
         fileName +
-        '". Analise o conteúdo extraído abaixo e gere a síntese clínica.\n\n' +
+        '". EXTRAIA as informações do resultado do exame abaixo e traga-as organizadas, ' +
+        'fielmente ao documento, sem opinião e sem alterar nada.\n\n' +
         fileContentMarkdown
 
       let resumoGerado = ''
@@ -305,9 +312,10 @@ DIRETRIZES DE REDAÇÃO (PADRÃO CLÍNICA SOUL):
               {
                 role: 'user',
                 content:
-                  'Analise o texto extraído deste exame/anexo ("' +
+                  'EXTRAIA as informações do resultado deste exame/anexo ("' +
                   fileName +
-                  '") e gere a síntese clínica concisa:\n\n' +
+                  '") e traga-as organizadas, fielmente ao documento, sem opinião ' +
+                  'e sem alterar nada:\n\n' +
                   safeMarkdown,
               },
             ],
@@ -338,7 +346,7 @@ DIRETRIZES DE REDAÇÃO (PADRÃO CLÍNICA SOUL):
             {
               role: 'system',
               content:
-                'Você é um extrator de dados de documentos clínicos. A partir do texto da síntese e das informações do documento anexado ao prontuário, devolve EXCLUSIVAMENTE um JSON válido (sem markdown, sem cercas de código) com as chaves: "tipo_exame" (string), "data_exame" (string, formato DD/MM/AAAA ou ""), "laboratorio" (string, nome do laboratório/clínica ou ""), "achados" (string, achados relevantes em texto corrido ou tópicos com "-"), "valores_referencia" (string, valores de referência/medidas citados ou ""), "conclusao" (string, conclusão diagnóstica ou ""), "campo_sugerido" (string: um destes valores — "historico_medico" se for laudo de imagem/relatório; "" caso contrário). Use "" quando a informação não existir no documento. Nunca invente dados.',
+                'Você é um extrator de dados de documentos clínicos. A partir do texto do documento anexado ao prontuário, devolve EXCLUSIVAMENTE um JSON válido (sem markdown, sem cercas de código) com as chaves: "tipo_exame" (string), "data_exame" (string, formato DD/MM/AAAA ou ""), "laboratorio" (string, nome do laboratório/clínica ou ""), "achados" (string, transcrição FIEL dos achados/resultados do exame, em texto corrido ou tópicos com "-", sem opinar nem alterar nada), "valores_referencia" (string, valores de referência/medidas citados, transcritos literalmente ou ""), "conclusao" (string, conclusão diagnóstica conforme escrita no documento ou ""), "campo_sugerido" (string: um destes valores — "historico_medico" se for laudo de imagem/relatório; "" caso contrário). Use "" quando a informação não existir no documento. Transcreva valores exatamente como estão. Nunca invente dados e nunca dê opinião clínica.',
             },
             {
               role: 'user',
