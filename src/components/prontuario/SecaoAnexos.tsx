@@ -18,7 +18,11 @@ import {
   ROTULO_TIPOS_ACEITOS,
   type AnexoProntuario,
 } from '@/services/anexos'
-import { analisarExameComIa, getAnaliseSalvaPorAnexo } from '@/services/analiseExamesIa'
+import {
+  analisarExameComIa,
+  getAnaliseSalvaPorAnexo,
+  reanalisarExamePorImagens,
+} from '@/services/analiseExamesIa'
 import { PainelAnaliseExame } from '@/components/prontuario/PainelAnaliseExame'
 import type { AnaliseExameIaItem } from '@/services/analiseExamesIa'
 import { formatDataPTBR } from '@/lib/constants'
@@ -73,8 +77,40 @@ export function SecaoAnexos({
   const [painelAnexoId, setPainelAnexoId] = useState<string | null>(null)
   const [itemPainel, setItemPainel] = useState<AnaliseExameIaItem | null>(null)
   const [erroAnalise, setErroAnalise] = useState<string | undefined>(undefined)
+  const [progressoImagens, setProgressoImagens] = useState<string | undefined>(undefined)
+  // A última falha foi por documento SEM texto (laudo escaneado, típico de
+  // ultrassom)? "Tentar novamente" então vai DIRETO pelo caminho de imagens,
+  // sem repetir a extração de texto que já falhou igual.
+  const [falhouSemTexto, setFalhouSemTexto] = useState(false)
 
-  const handleAnalisar = async (anexo: AnexoProntuario) => {
+  /** Caminho de IMAGENS: rasteriza o PDF localmente com o pdf.js (mesmo
+   * scanner da Etapa 6) e reenvia as páginas à IA multimodal, 1 por vez. */
+  const analisarPorImagens = async (anexo: AnexoProntuario) => {
+    setEtapaAnalise('extraindo')
+    const timerImagens = setTimeout(() => setEtapaAnalise('analisando'), 6000)
+    const resImg = await reanalisarExamePorImagens({
+      especialidade,
+      avaliacao_id: avaliacaoId,
+      anexo,
+      onProgresso: (msg) => {
+        setEtapaAnalise('extraindo')
+        setProgressoImagens(msg)
+      },
+    })
+    clearTimeout(timerImagens)
+    setProgressoImagens(undefined)
+    setAnexoEmAnalise(null)
+    if (resImg.ok) {
+      setFalhouSemTexto(false)
+      setItemPainel(resImg.analise)
+      setPainelAnexoId(anexo.id)
+      onAnaliseSalva?.(resImg.analise)
+      return
+    }
+    setErroAnalise(resImg.erro)
+  }
+
+  const handleAnalisar = async (anexo: AnexoProntuario, forcarImagens = false) => {
     if (!especialidade || !avaliacaoId) {
       // Sem registro no servidor ainda: o rascunho silencioso costuma já ter
       // criado o registro; se não, avisa em PT sem bloquear nada.
@@ -92,6 +128,13 @@ export function SecaoAnexos({
     setErroAnalise(undefined)
     setItemPainel(null)
     setPainelAnexoId(anexo.id)
+    setFalhouSemTexto(false)
+    // Repetição manual após falha de documento sem texto: vai direto pelo
+    // caminho de imagens (lê as páginas, não repete o que falhou igual).
+    if (forcarImagens) {
+      await analisarPorImagens(anexo)
+      return
+    }
     setEtapaAnalise('extraindo')
     // A extração demora mais que a análise: após alguns segundos troca a
     // mensagem de progresso ("Analisando...").
@@ -104,15 +147,28 @@ export function SecaoAnexos({
       tipo: anexo.tipo,
       arquivo_base64: anexo.arquivo_base64 || '',
     })
-    setAnexoEmAnalise(null)
     clearTimeout(timerEtapa)
-    if (!res.ok) {
-      setErroAnalise('erro' in res ? res.erro : 'Falha na análise do exame.')
+    if (res.ok) {
+      setAnexoEmAnalise(null)
+      setItemPainel(res.analise)
+      setPainelAnexoId(anexo.id)
+      onAnaliseSalva?.(res.analise)
       return
     }
-    setItemPainel(res.analise)
-    setPainelAnexoId(anexo.id)
-    onAnaliseSalva?.(res.analise)
+    // --------------------------------------------------------------
+    // Falhou o caminho de TEXTO (típico de laudos escaneados — ultrassom
+    // sem camada de texto): refaz LOCALMENTE rasterizando o PDF com o
+    // pdf.js e reenviando as páginas como imagens à IA multimodal. Não é
+    // uma repetição igual: o novo caminho lê as IMAGENS das páginas.
+    // --------------------------------------------------------------
+    const motivoFalha = res.motivo || ''
+    if (motivoFalha === 'documento_ilegivel' || motivoFalha === 'sem_texto') {
+      setFalhouSemTexto(true)
+      await analisarPorImagens(anexo)
+      return
+    }
+    setAnexoEmAnalise(null)
+    setErroAnalise(res.erro)
   }
 
   const handleArquivosSelecionados = async (arquivos: FileList | null) => {
@@ -299,6 +355,7 @@ export function SecaoAnexos({
             }
             etapa={etapaPainel}
             erro={erroAnalise}
+            progresso={progressoImagens}
             onIncluirNoProntuario={(texto) => onIncluirConteudo?.(texto)}
             onFechar={() => {
               setPainelAnexoId(null)

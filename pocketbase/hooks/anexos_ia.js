@@ -83,6 +83,18 @@ routerAdd(
         )
       }
 
+      // A visão às vezes responde exatamente a frase de recusa (com ou sem
+      // acento) ou um texto minúsculo — nenhum dos dois serve como extração.
+      const semConteudoUtil = (txt) => {
+        const t = (txt || '').trim()
+        if (t.length < 40) return true
+        const semAcento = t
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase()
+        return semAcento.includes('DOCUMENTO ILEGIVEL')
+      }
+
       const extImagens = ['jpg', 'jpeg', 'png', 'webp']
       const extDocumentos = ['pdf', 'docx', 'xlsx', 'pptx', 'txt']
 
@@ -269,7 +281,7 @@ routerAdd(
             ],
           })
           const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
-          if (brutoVisao && !brutoVisao.toUpperCase().includes('DOCUMENTO ILEGIVEL')) {
+          if (brutoVisao && !semConteudoUtil(brutoVisao)) {
             fileContentMarkdown = brutoVisao
             console.log(
               '[anexos-ia] Leitura por visão usada (' +

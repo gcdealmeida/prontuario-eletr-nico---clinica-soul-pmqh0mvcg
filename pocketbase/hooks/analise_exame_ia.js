@@ -56,13 +56,33 @@ routerAdd(
       // formato do anexos_ia.js
       let paginasBase64 = []
       try {
-        const parsedPaginas = JSON.parse(body.arquivo_base64s || '[]')
+        const brutoPaginas = body.arquivo_base64s
+        // Aceita array JSON direto OU string JSON (o cliente envia como string)
+        const parsedPaginas =
+          typeof brutoPaginas === 'string' ? JSON.parse(brutoPaginas || '[]') : brutoPaginas
         if (Array.isArray(parsedPaginas)) {
           paginasBase64 = parsedPaginas.filter(
             (s) => typeof s === 'string' && s.startsWith('data:'),
           )
         }
       } catch (_) {}
+
+      // Retry em páginas: o cliente rasteriza o PDF localmente (pdf.js) e envia
+      // 1 página por requisição; mesclar_extracao concatena com a análise já
+      // gravada do MESMO anexo.
+      const mesclarExtracao = body.mesclar_extracao === true
+
+      // A visão às vezes responde exatamente a frase de recusa (com ou sem
+      // acento) ou um texto minúsculo — nenhum dos dois serve como extração.
+      const semConteudoUtil = (txt) => {
+        const t = (txt || '').trim()
+        if (t.length < 40) return true
+        const semAcento = t
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase()
+        return semAcento.includes('DOCUMENTO ILEGIVEL')
+      }
 
       const temArquivo = arquivoBase64.startsWith('data:') || paginasBase64.length > 0
 
@@ -219,7 +239,7 @@ routerAdd(
               ],
             })
             const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
-            if (brutoVisao && !brutoVisao.toUpperCase().includes('DOCUMENTO ILEGIVEL')) {
+            if (brutoVisao && !semConteudoUtil(brutoVisao)) {
               conteudoMarkdown = brutoVisao
             }
           } catch (visaoErr) {
@@ -231,7 +251,8 @@ routerAdd(
       if (!conteudoMarkdown) {
         return e.json(422, {
           error:
-            'Não foi possível ler o conteúdo deste exame (arquivo ilegível, protegido por senha ou sem texto reconhecível). Confira se o arquivo abre corretamente e tente novamente — nada foi alterado no prontuário.',
+            'Este exame não tem texto embutido (típico de laudos escaneados, como ultrassons) ou está ilegível, e as páginas convertidas em imagem não chegaram na primeira tentativa. ' +
+            'Clique em "Tentar novamente": o arquivo será lido como imagem pela IA. Nada foi alterado no prontuário.',
           motivo: 'documento_ilegivel',
         })
       }
@@ -332,14 +353,27 @@ routerAdd(
       } catch (_) {
         lista = []
       }
-      lista = lista.filter((i) => i.anexo_id !== anexoId)
-      lista.push({
+      const novoItem = {
         anexo_id: anexoId,
         nome_arquivo: nomeArquivo,
         extracao: extracao,
         analise: analise,
         criado_em: new Date().toISOString(),
-      })
+      }
+      const idxExistente = lista.findIndex((i) => i.anexo_id === anexoId)
+      if (mesclarExtracao && idxExistente >= 0) {
+        // Análise por páginas (1 por requisição): acumula com o que já foi
+        // gravado deste anexo e devolve o texto ACUMULADO na resposta.
+        const antigo = lista[idxExistente]
+        novoItem.extracao = ((antigo.extracao || '') + '\n\n' + extracao).trim()
+        novoItem.analise = ((antigo.analise || '') + '\n\n' + analise).trim()
+        lista[idxExistente] = novoItem
+        extracao = novoItem.extracao
+        analise = novoItem.analise
+      } else {
+        lista = lista.filter((i) => i.anexo_id !== anexoId)
+        lista.push(novoItem)
+      }
 
       registro.set('analises_exames_ia', JSON.stringify(lista))
       $app.save(registro)

@@ -15,6 +15,8 @@ interface PainelAnaliseExameProps {
   item: AnaliseExameIaItem
   etapa: Etapa
   erro?: string
+  /** Mensagem de progresso do caminho de imagens (rasterização + IA página a página). */
+  progresso?: string
   /** Modo leitura (detalhe do prontuário): esconde "Incluir no prontuário". */
   modoLeitura?: boolean
   onIncluirNoProntuario: (texto: string) => void
@@ -32,6 +34,7 @@ export function PainelAnaliseExame({
   item,
   etapa,
   erro,
+  progresso,
   modoLeitura = false,
   onIncluirNoProntuario,
   onFechar,
@@ -85,7 +88,13 @@ export function PainelAnaliseExame({
       {carregando ? (
         <div className="p-6 flex flex-col items-center gap-3" aria-live="polite">
           <Loader2 className="h-6 w-6 animate-spin text-[#8C6527]" />
-          <p className="text-sm font-semibold text-gray-700">{MSG_ETAPA[etapa]}</p>
+          {progresso ? (
+            <p className="text-sm font-semibold text-gray-700" aria-live="polite">
+              {progresso}
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-gray-700">{MSG_ETAPA[etapa]}</p>
+          )}
           <p className="text-[11px] text-gray-400">Isso pode levar alguns segundos.</p>
         </div>
       ) : etapa === 'erro' ? (
