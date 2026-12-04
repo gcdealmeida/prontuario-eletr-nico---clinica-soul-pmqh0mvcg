@@ -13,6 +13,7 @@ import {
   type ProtocoloPollock,
   type SexoAntropometria,
 } from '@/lib/antropometriaPollock'
+import { calcularIMC } from '@/lib/imcAntropometria'
 import type { AntropometriaFisio } from '@/types/database'
 import {
   dadosIniciaisAntropometria,
@@ -80,6 +81,9 @@ export function AntropometriaFisioSecao({
     idade: valorIdade,
     dobras: antro.dobras,
   })
+  // IMC em tempo real a partir do peso/altura EFETIVOS (salvos ou pré-preenchidos
+  // da Etapa 1); null quando faltam dados — exibição fica vazia, sem NaN/Infinity.
+  const imc = calcularIMC(valorPeso, valorAltura)
 
   const faltandoPollock: string[] = resultado.ok ? [] : resultado.faltando
 
@@ -245,6 +249,21 @@ export function AntropometriaFisioSecao({
                     />
                   </div>
                 </div>
+                <p aria-live="polite" className="mt-2 text-xs text-gray-700">
+                  {imc ? (
+                    <>
+                      <span className="font-bold">IMC:</span>{' '}
+                      <span className="font-mono font-black text-[#8C6527]">
+                        {formatarNumeroAntropometria(imc.valor)} kg/m²
+                      </span>{' '}
+                      <span className="text-gray-500">· {imc.classificacao}</span>
+                    </>
+                  ) : (
+                    <span className="text-gray-400">
+                      IMC: preencha peso e altura para calcular automaticamente.
+                    </span>
+                  )}
+                </p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {camposDobras.map((c) => (
                     <div key={c.id} className="space-y-1.5">
@@ -337,6 +356,25 @@ export function AntropometriaFisioSecao({
                   </div>
                 ))}
               </div>
+              <p aria-live="polite" className="text-xs text-gray-700">
+                {imc ? (
+                  <>
+                    <span className="font-bold">IMC:</span>{' '}
+                    <span className="font-mono font-black text-[#8C6527]">
+                      {formatarNumeroAntropometria(imc.valor)} kg/m²
+                    </span>{' '}
+                    <span className="text-gray-500">· {imc.classificacao}</span>{' '}
+                    <span className="text-gray-400">
+                      (calculado com peso {valorPeso || '—'} kg e altura {valorAltura || '—'} cm)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-gray-400">
+                    IMC: preencha o peso e a altura (Etapa 1 ou acima) para calcular
+                    automaticamente.
+                  </span>
+                )}
+              </p>
               <div className="space-y-1.5">
                 <Label htmlFor="antro-bio-observacao">Observações</Label>
                 <Input

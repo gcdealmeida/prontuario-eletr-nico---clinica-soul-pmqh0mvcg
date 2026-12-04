@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após conectar/reconectar com sucesso (a desconexão não o dispara). */
+  /** Chamado após a conexão ser estabelecida (para o pai recarregar dados dependentes). */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)

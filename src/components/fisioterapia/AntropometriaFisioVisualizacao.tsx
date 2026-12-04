@@ -15,6 +15,7 @@ import {
   type ProtocoloPollock,
   type SexoAntropometria,
 } from '@/lib/antropometriaPollock'
+import { calcularIMC } from '@/lib/imcAntropometria'
 import type { AntropometriaFisio } from '@/types/database'
 
 interface AntropometriaFisioVisualizacaoProps {
@@ -61,6 +62,8 @@ export function AntropometriaFisioVisualizacao({
     dobras: antropometria.dobras,
   })
   const camposDobras = dobrasDoProtocolo(sexo ?? 'masculino', protocolo)
+  // IMC derivado dos peso/altura SALVOS na reabertura — sempre consistente com o registro.
+  const imcVisualizacao = calcularIMC(antropometria.peso_kg, antropometria.altura_cm)
 
   return (
     <section
@@ -142,6 +145,16 @@ export function AntropometriaFisioVisualizacao({
             </table>
           </div>
 
+          {imcVisualizacao && (
+            <p className="text-gray-700" aria-live="polite">
+              <span className="font-bold">IMC:</span>{' '}
+              <span className="font-mono font-black text-[#8C6527]">
+                {formatarNumeroAntropometria(imcVisualizacao.valor)} kg/m²
+              </span>{' '}
+              <span className="text-gray-500">· {imcVisualizacao.classificacao}</span>
+            </p>
+          )}
+
           <div className="rounded-xl border border-[#E9E1D2] bg-[#FDF9F0] p-3 text-gray-800">
             <p className="flex items-center gap-2 font-semibold text-[#8C6527] mb-1">
               <Ruler className="h-4 w-4" aria-hidden="true" /> Resultado Pollock
@@ -175,6 +188,15 @@ export function AntropometriaFisioVisualizacao({
             Idade: {antropometria.idade || '—'} anos · Peso: {antropometria.peso_kg || '—'} kg ·
             Altura: {antropometria.altura_cm || '—'} cm
           </p>
+          {imcVisualizacao && (
+            <p className="text-gray-700" aria-live="polite">
+              <span className="font-bold">IMC:</span>{' '}
+              <span className="font-mono font-black text-[#8C6527]">
+                {formatarNumeroAntropometria(imcVisualizacao.valor)} kg/m²
+              </span>{' '}
+              <span className="text-gray-500">· {imcVisualizacao.classificacao}</span>
+            </p>
+          )}
           <dl className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {CAMPOS_BIOIMPEDANCIA.map((c) => (
               <div key={c.id} className="rounded-xl bg-white border border-gray-200 p-2.5">
