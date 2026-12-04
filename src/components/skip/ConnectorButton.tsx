@@ -15,10 +15,13 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Chamado após conectar OU desconectar com sucesso (ex.: recarregar a tela). */
+  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -75,6 +78,7 @@ export function ConnectorButton({
       } else {
         await connect(toolkit)
       }
+      onConnected?.()
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
       else setError(errorText(e))
