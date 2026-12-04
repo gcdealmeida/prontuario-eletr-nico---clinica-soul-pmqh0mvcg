@@ -14,11 +14,20 @@
  * O resultado é persistido no campo JSON `analises_exames_ia` da avaliação
  * (migration 0080), com merge sobre as análises já existentes do mesmo anexo.
  *
- * A leitura do documento segue a MESMA cadeia do anexos_ia.js:
- * 1. Texto direto (PDF/DOCX/XLSX/PPTX/TXT) via $documents.toMarkdown
- * 2. Visão multimodal ($ai.chat) com data URL(s) enviados pelo cliente
- *    (PDF escaneado rasterizado via pdf.js no navegador, lote de 1 página —
- *    o cliente envia 1 página por requisição)
+ * Leitura do documento (mesma cadeia do anexos_ia.js):
+ * 1. FILE nativo do registro em `avaliacao_anexos` (migration 0082) via
+ *    $documents.toMarkdown({ record, field: 'arquivo' }) — o caminho padrão
+ *    quando o cliente envia apenas o id do anexo (SecaoAnexos →
+ *    analisarExameComIa), sem base64 no payload;
+ * 2. Texto direto do data URL do payload (PDF/DOCX/XLSX/PPTX/TXT) via
+ *    $documents.toMarkdown({ file });
+ * 3. Visão multimodal ($ai.chat) com data URL(s) enviados pelo cliente
+ *    (PDF escaneado rasterizado via pdf.js no navegador, imagens JPG/PNG;
+ *    o cliente envia 1 página por requisição).
+ *
+ * $documents.pages NÃO existe nesta plataforma — nunca chamar;
+ * $security.base64Encode NÃO existe nesta JSVM — o base64 vem pronto do
+ * cliente; a leitura server-side de arquivo usa o formulário { record, field }.
  */
 
 routerAdd(
@@ -36,10 +45,12 @@ routerAdd(
       const body = e.requestInfo().body || {}
       const especialidade = (body.especialidade || '').trim()
       const avaliacaoId = (body.avaliacao_id || '').trim()
-      const anexoId = (body.anexo_id || '').trim()
-      const nomeArquivo = (body.nome_arquivo || 'exame').trim()
-      const tipoAnexo = (body.tipo || '').trim()
+      let anexoId = (body.anexo_id || '').trim()
+      let nomeArquivo = (body.nome_arquivo || 'exame').trim()
       const arquivoBase64 = (body.arquivo_base64 || '').trim()
+
+      // Campo de arquivo nativo da coleção de anexos (migration 0082)
+      const CAMPO_ARQUIVO_ANEXOS = 'arquivo'
 
       // Data URLs por página (PDF rasterizado via pdf.js no cliente), mesmo
       // formato do anexos_ia.js
@@ -54,7 +65,43 @@ routerAdd(
       } catch (_) {}
 
       const temArquivo = arquivoBase64.startsWith('data:') || paginasBase64.length > 0
-      if (!especialidade || !avaliacaoId || !anexoId || !temArquivo) {
+
+      // ----------------------------------------------------------------
+      // Guarda ANTES do 400: quando o payload trouxe apenas o id do anexo
+      // (fluxo real do cliente), buscar o registro em `avaliacao_anexos` e
+      // ler o arquivo nativo — o conteúdo NÃO vem no corpo da requisição.
+      // anexo_id pode ser o id do REGISTRO ou o id gerado no cliente
+      // (anexo_cliente_id) — a busca cobre os dois.
+      // ----------------------------------------------------------------
+      let anexoRec = null
+      if (!temArquivo && anexoId) {
+        try {
+          anexoRec = $app.findRecordById('avaliacao_anexos', anexoId)
+        } catch (_) {
+          try {
+            const achados = $app.findRecordsByFilter(
+              'avaliacao_anexos',
+              'anexo_cliente_id = {:aid}',
+              '-created',
+              1,
+              0,
+              { aid: anexoId },
+            )
+            if (achados.length > 0) anexoRec = achados[0]
+          } catch (anexoErr) {
+            console.log('[analise-exame] Busca do anexo em avaliacao_anexos falhou:', anexoErr)
+          }
+        }
+        if (anexoRec) {
+          anexoId = anexoRec.getString('id') || anexoId
+          const nomeRec = anexoRec.getString('nome') || ''
+          if (nomeRec) nomeArquivo = nomeRec
+        }
+      }
+
+      // O 400 permanece apenas quando não há payload de arquivo E também não
+      // há anexo recuperável em `avaliacao_anexos`.
+      if (!especialidade || !avaliacaoId || !anexoId || (!temArquivo && !anexoRec)) {
         return e.json(400, {
           error:
             'Dados incompletos para analisar o anexo (especialidade, avaliação, anexo ou arquivo ausentes).',
@@ -82,66 +129,102 @@ routerAdd(
       let conteudoMarkdown = ''
       let avisos = []
 
-      try {
-        const docRes = $documents.toMarkdown({ file: { data: arquivoBase64, name: nomeArquivo } })
-        conteudoMarkdown = (docRes.markdown || '').trim()
-        if (docRes.truncated) {
-          avisos.push('Documento extenso — parte do texto pode ter sido resumida.')
+      // (a) Arquivo nativo do registro em avaliacao_anexos (caminho padrão do
+      // cliente: payload só com anexo_id). Mesma forma do hook irmão
+      // anexos_ia.js: $documents.toMarkdown({ record, field }).
+      if (!conteudoMarkdown && anexoRec) {
+        try {
+          const docRes = $documents.toMarkdown({
+            record: anexoRec,
+            field: CAMPO_ARQUIVO_ANEXOS,
+          })
+          conteudoMarkdown = (docRes.markdown || '').trim()
+          if (docRes.truncated) {
+            avisos.push('Documento extenso — parte do texto pode ter sido resumida.')
+          }
+          console.log(
+            '[analise-exame] toMarkdown (FILE avaliacao_anexos ' +
+              anexoId +
+              '): ' +
+              conteudoMarkdown.length +
+              ' chars',
+          )
+        } catch (docErr) {
+          console.log(
+            '[analise-exame] Texto não extraível do FILE do anexo (' + nomeArquivo + '):',
+            docErr,
+          )
         }
-      } catch (docErr) {
-        console.log(
-          '[analise-exame] Texto não extraível via toMarkdown (' + nomeArquivo + '):',
-          docErr,
-        )
       }
 
-      if (!conteudoMarkdown && (arquivoBase64.startsWith('data:') || paginasBase64.length > 0)) {
-        // Fallback: visão multimodal com o data URL (cobre imagens e PDFs
-        // escaneados rasterizados no cliente — 1 data URL por página)
+      // (b) Texto direto do data URL enviado no payload (legado do JSON antigo)
+      if (!conteudoMarkdown && arquivoBase64.startsWith('data:')) {
+        try {
+          const docRes = $documents.toMarkdown({
+            file: { data: arquivoBase64, name: nomeArquivo },
+          })
+          conteudoMarkdown = (docRes.markdown || '').trim()
+          if (docRes.truncated) {
+            avisos.push('Documento extenso — parte do texto pode ter sido resumida.')
+          }
+        } catch (docErr) {
+          console.log(
+            '[analise-exame] Texto não extraível via toMarkdown (' + nomeArquivo + '):',
+            docErr,
+          )
+        }
+      }
+
+      // (c) Fallback: visão multimodal com os data URLs do payload (cobre
+      // imagens e PDFs escaneados rasterizados no cliente — 1 data URL por
+      // página)
+      if (!conteudoMarkdown) {
         const paginasVisao =
           paginasBase64.length > 0
             ? paginasBase64
             : arquivoBase64.startsWith('data:')
               ? [arquivoBase64]
               : []
-        try {
-          const conteudoVisao = [
-            {
-              type: 'text',
-              text:
-                'Leia o exame "' +
-                nomeArquivo +
-                '" anexado ao prontuário do paciente. ' +
-                (paginasVisao.length > 1
-                  ? 'São ' + paginasVisao.length + ' páginas do mesmo documento, em ordem. '
-                  : '') +
-                'Extraia TODO o texto visível.',
-            },
-          ]
-          for (let p = 0; p < paginasVisao.length; p++) {
-            conteudoVisao.push({ type: 'image_url', image_url: { url: paginasVisao[p] } })
-          }
-          const replyVisao = $ai.chat({
-            model: 'fast',
-            maxTokens: 6000,
-            messages: [
+        if (paginasVisao.length > 0) {
+          try {
+            const conteudoVisao = [
               {
-                role: 'system',
-                content:
-                  'Você é um leitor universal de documentos clínicos da Clínica SOUL. EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade da imagem. Se estiver ilegível, diga apenas "DOCUMENTO ILEGIVEL". Idioma: Português (Brasil).',
+                type: 'text',
+                text:
+                  'Leia o exame "' +
+                  nomeArquivo +
+                  '" anexado ao prontuário do paciente. ' +
+                  (paginasVisao.length > 1
+                    ? 'São ' + paginasVisao.length + ' páginas do mesmo documento, em ordem. '
+                    : '') +
+                  'Extraia TODO o texto visível.',
               },
-              {
-                role: 'user',
-                content: conteudoVisao,
-              },
-            ],
-          })
-          const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
-          if (brutoVisao && !brutoVisao.toUpperCase().includes('DOCUMENTO ILEGIVEL')) {
-            conteudoMarkdown = brutoVisao
+            ]
+            for (let p = 0; p < paginasVisao.length; p++) {
+              conteudoVisao.push({ type: 'image_url', image_url: { url: paginasVisao[p] } })
+            }
+            const replyVisao = $ai.chat({
+              model: 'fast',
+              maxTokens: 6000,
+              messages: [
+                {
+                  role: 'system',
+                  content:
+                    'Você é um leitor universal de documentos clínicos da Clínica SOUL. EXTRAIA TODO O TEXTO VISÍVEL com fidelidade absoluta. Preserve a ordem de leitura, títulos, valores, medidas e a conclusão. NUNCA comente sobre a qualidade da imagem. Se estiver ilegível, diga apenas "DOCUMENTO ILEGIVEL". Idioma: Português (Brasil).',
+                },
+                {
+                  role: 'user',
+                  content: conteudoVisao,
+                },
+              ],
+            })
+            const brutoVisao = (replyVisao.choices?.[0]?.message?.content || '').trim()
+            if (brutoVisao && !brutoVisao.toUpperCase().includes('DOCUMENTO ILEGIVEL')) {
+              conteudoMarkdown = brutoVisao
+            }
+          } catch (visaoErr) {
+            console.log('[analise-exame] Fallback de visão multimodal falhou:', visaoErr)
           }
-        } catch (visaoErr) {
-          console.log('[analise-exame] Fallback de visão multimodal falhou:', visaoErr)
         }
       }
 

@@ -15,13 +15,10 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
-  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
-  /** Callback opcional após conectar/reconectar/desconectar (ex.: recarregar a grade). */
-  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -77,10 +74,6 @@ export function ConnectorButton({
         setStatus('not_connected')
       } else {
         await connect(toolkit)
-        // Estado atualizado in place: o cartão vira "conectado" sem esperar o
-        // reload de foco da janela (mesma semântica da v0.0.230).
-        setStatus('connected')
-        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
