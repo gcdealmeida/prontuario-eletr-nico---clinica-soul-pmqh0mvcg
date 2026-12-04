@@ -32,7 +32,16 @@ routerAdd(
       const userName = auth.getString('name') || auth.getString('email') || 'Profissional SOUL'
       const userEmail = (auth.getString('email') || '').toLowerCase().trim()
 
-      const files = e.findUploadedFiles('arquivo')
+      // findUploadedFiles lança "http: no such file" (erro Go) quando a
+      // requisição NÃO contém a parte multipart 'arquivo' — caso normal dos
+      // anexos enviados como data URL(s) pelo cliente. Nunca deixar vazar
+      // como 500 com texto cru em inglês.
+      let files = []
+      try {
+        files = e.findUploadedFiles('arquivo') || []
+      } catch (_) {
+        files = []
+      }
       const body = e.requestInfo().body || {}
 
       const pacienteId = (body.paciente_id || '').trim()

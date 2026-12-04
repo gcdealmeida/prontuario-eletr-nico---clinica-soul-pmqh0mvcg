@@ -10,8 +10,15 @@ routerAdd(
         return e.unauthorizedError('Autenticação necessária')
       }
 
-      // 1. Verificar se arquivo foi enviado via multipart/form-data
-      const files = e.findUploadedFiles('arquivo')
+      // 1. Verificar se arquivo foi enviado via multipart/form-data.
+      // findUploadedFiles lança "http: no such file" (erro Go) quando NÃO há
+      // parte 'arquivo' — caso normal quando o cliente envia só texto direto.
+      let files = []
+      try {
+        files = e.findUploadedFiles('arquivo') || []
+      } catch (_) {
+        files = []
+      }
       const body = e.requestInfo().body || {}
       const textoDireto = (body.texto || '').trim()
 

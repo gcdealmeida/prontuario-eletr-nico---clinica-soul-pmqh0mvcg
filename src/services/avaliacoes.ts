@@ -792,6 +792,34 @@ export interface AnalisarAnexoIaResponse {
   analisado_por: string
 }
 
+/**
+ * Traduz erros CRUS (Go/rede/fetch) que possam escapar do backend para
+ * mensagens em português — o texto técnico em inglês nunca chega à UI.
+ */
+export function traduzirErroAnexoIa(msg?: string): string {
+  const m = String(msg || '').trim()
+  if (!m) return 'Falha ao analisar anexo com IA'
+  if (/http: no such file/i.test(m)) {
+    return (
+      'Não foi possível enviar o arquivo do anexo ao servidor. ' +
+      'Verifique se o arquivo abre normalmente e use "Tentar novamente".'
+    )
+  }
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) {
+    return (
+      'Falha de conexão com o servidor. Verifique sua internet e use "Tentar novamente" — ' +
+      'seus dados do formulário continuam preservados.'
+    )
+  }
+  if (/http: read|unexpected eof|body size|request entity/i.test(m)) {
+    return (
+      'O arquivo é grande demais para ser enviado agora. Compacte o PDF ou anexe ' +
+      'fotos nítidas das páginas (JPG/PNG) e tente novamente.'
+    )
+  }
+  return m
+}
+
 export async function analisarAnexoIa(
   params: AnalisarAnexoIaParams,
 ): Promise<AnalisarAnexoIaResponse> {
@@ -818,17 +846,30 @@ export async function analisarAnexoIa(
   if (params.collection_name) formData.append('collection_name', params.collection_name)
   if (params.record_id) formData.append('record_id', params.record_id)
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: token ? `Bearer ${token}` : '',
-    },
-    body: formData,
-  })
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: token ? `Bearer ${token}` : '',
+      },
+      body: formData,
+    })
+  } catch (fetchErr) {
+    // Erro de rede/fetch (TypeError "Failed to fetch" etc.) — nunca texto cru
+    throw new Error(
+      traduzirErroAnexoIa(fetchErr instanceof Error ? fetchErr.message : 'failed to fetch'),
+    )
+  }
 
-  const data = await res.json()
+  let data: any = null
+  try {
+    data = await res.json()
+  } catch {
+    // resposta sem JSON: tratada abaixo
+  }
   if (!res.ok) {
-    throw new Error(data?.error || 'Falha ao analisar anexo com IA')
+    throw new Error(traduzirErroAnexoIa(data?.error))
   }
   return data as AnalisarAnexoIaResponse
 }
