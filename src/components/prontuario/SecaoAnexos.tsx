@@ -249,7 +249,7 @@ export function SecaoAnexos({
                   onClick={() => handleAnalisar(anexo)}
                   className="h-8 px-2 text-[11px] font-semibold text-[#8C6527] hover:text-[#704F1D] hover:bg-[#FDF9F0]"
                   aria-label={`Analisar com IA o exame ${anexo.nome}`}
-                  title="Analisar com IA (extração completa + análise clínica)"
+                  title="Analisar com IA (extração e organização fiel dos dados do exame)"
                 >
                   {anexoEmAnalise === anexo.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -6,7 +6,8 @@ import type { Especialidade } from '@/types/database'
  *
  * O hook backend /backend/v1/anexos/analise-exame extrai TODO o conteúdo do
  * exame e gera dois blocos: `extracao` (todas as informações organizadas por
- * seção, sem omitir nada) e `analise` (análise clínica detalhada em PT-BR).
+ * seção, sem omitir nada) e `analise` (organização FIEL dos dados extraídos —
+ * valores, unidades e referências, sem opinião nem conduta).
  * O resultado é persistido no campo JSON `analises_exames_ia` da avaliação e
  * também devolvido na resposta.
  *
@@ -145,7 +146,7 @@ export function formatarAnaliseParaProntuario(item: AnaliseExameIaItem): string 
   linhas.push('EXTRAÇÃO COMPLETA DO EXAME')
   linhas.push(item.extracao.trim())
   linhas.push('')
-  linhas.push('ANÁLISE CLÍNICA (IA — leitura para o profissional)')
+  linhas.push('RESULTADOS ORGANIZADOS (IA — organização fiel dos dados extraídos)')
   linhas.push(item.analise.trim())
   linhas.push('')
   return linhas.join('\n')

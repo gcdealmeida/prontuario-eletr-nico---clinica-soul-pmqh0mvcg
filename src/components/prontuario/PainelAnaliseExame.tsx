@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrainCircuit, Loader2, X, FileText, Stethoscope, PlusCircle } from 'lucide-react'
+import { BrainCircuit, Loader2, X, FileText, ListChecks, PlusCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { formatarAnaliseParaProntuario, type AnaliseExameIaItem } from '@/services/analiseExamesIa'
@@ -7,8 +7,8 @@ import { formatarAnaliseParaProntuario, type AnaliseExameIaItem } from '@/servic
 type Etapa = 'extraindo' | 'analisando' | 'pronto' | 'erro'
 
 const MSG_ETAPA: Record<'extraindo' | 'analisando', string> = {
-  extraindo: 'Extraindo texto do exame...',
-  analisando: 'Analisando...',
+  extraindo: 'Extraindo informações do exame...',
+  analisando: 'Organizando os dados extraídos...',
 }
 
 interface PainelAnaliseExameProps {
@@ -24,7 +24,8 @@ interface PainelAnaliseExameProps {
 /**
  * Painel da análise completa do exame (migration 0080): DUAS ABAS em
  * português — "Extração" (todo o conteúdo do exame, nada cortado) e "Análise"
- * (análise clínica detalhada). Botão "Incluir no prontuário" insere o texto
+ * (organização fiel dos dados extraídos: valores, unidades e referências,
+ * sem opinião nem conduta). Botão "Incluir no prontuário" insere o texto
  * da extração+análise no conteúdo da avaliação em edição.
  */
 export function PainelAnaliseExame({
@@ -104,7 +105,7 @@ export function PainelAnaliseExame({
                 <FileText className="h-3.5 w-3.5" /> Extração
               </TabsTrigger>
               <TabsTrigger value="analise" className="gap-1.5 text-xs">
-                <Stethoscope className="h-3.5 w-3.5" /> Análise
+                <ListChecks className="h-3.5 w-3.5" /> Análise
               </TabsTrigger>
             </TabsList>
             <TabsContent value="extracao" className="px-4 pt-3">

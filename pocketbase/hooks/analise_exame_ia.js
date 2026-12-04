@@ -8,8 +8,8 @@
  * arquivo_base64 } e gera DOIS blocos:
  *  (a) EXTRAÇÃO — todas as informações do exame organizadas por seção/campo,
  *      sem omitir nada, inclusive valores de referência e observações;
- *  (b) ANÁLISE — análise clínica detalhada em português (valores alterados,
- *      padrões, pontos de atenção, leitura para o profissional).
+ *  (b) ANÁLISE — organização FIEL dos dados extraídos (valores, unidades,
+ *      referências), sem opinião, sem interpretação e sem conduta.
  *
  * O resultado é persistido no campo JSON `analises_exames_ia` da avaliação
  * (migration 0080), com merge sobre as análises já existentes do mesmo anexo.
@@ -41,7 +41,20 @@ routerAdd(
       const tipoAnexo = (body.tipo || '').trim()
       const arquivoBase64 = (body.arquivo_base64 || '').trim()
 
-      if (!especialidade || !avaliacaoId || !anexoId || !arquivoBase64.startsWith('data:')) {
+      // Data URLs por página (PDF rasterizado via pdf.js no cliente), mesmo
+      // formato do anexos_ia.js
+      let paginasBase64 = []
+      try {
+        const parsedPaginas = JSON.parse(body.arquivo_base64s || '[]')
+        if (Array.isArray(parsedPaginas)) {
+          paginasBase64 = parsedPaginas.filter(
+            (s) => typeof s === 'string' && s.startsWith('data:'),
+          )
+        }
+      } catch (_) {}
+
+      const temArquivo = arquivoBase64.startsWith('data:') || paginasBase64.length > 0
+      if (!especialidade || !avaliacaoId || !anexoId || !temArquivo) {
         return e.json(400, {
           error:
             'Dados incompletos para analisar o anexo (especialidade, avaliação, anexo ou arquivo ausentes).',
@@ -82,11 +95,32 @@ routerAdd(
         )
       }
 
-      if (!conteudoMarkdown) {
+      if (!conteudoMarkdown && (arquivoBase64.startsWith('data:') || paginasBase64.length > 0)) {
         // Fallback: visão multimodal com o data URL (cobre imagens e PDFs
-        // escaneados rasterizados no cliente)
+        // escaneados rasterizados no cliente — 1 data URL por página)
+        const paginasVisao =
+          paginasBase64.length > 0
+            ? paginasBase64
+            : arquivoBase64.startsWith('data:')
+              ? [arquivoBase64]
+              : []
         try {
-          const isImagem = (tipoAnexo || '').toLowerCase().startsWith('image/')
+          const conteudoVisao = [
+            {
+              type: 'text',
+              text:
+                'Leia o exame "' +
+                nomeArquivo +
+                '" anexado ao prontuário do paciente. ' +
+                (paginasVisao.length > 1
+                  ? 'São ' + paginasVisao.length + ' páginas do mesmo documento, em ordem. '
+                  : '') +
+                'Extraia TODO o texto visível.',
+            },
+          ]
+          for (let p = 0; p < paginasVisao.length; p++) {
+            conteudoVisao.push({ type: 'image_url', image_url: { url: paginasVisao[p] } })
+          }
           const replyVisao = $ai.chat({
             model: 'fast',
             maxTokens: 6000,
@@ -98,16 +132,7 @@ routerAdd(
               },
               {
                 role: 'user',
-                content: [
-                  {
-                    type: 'text',
-                    text:
-                      'Leia o exame "' +
-                      nomeArquivo +
-                      '" anexado ao prontuário do paciente e extraia TODO o texto visível.',
-                  },
-                  { type: 'image_url', image_url: { url: arquivoBase64 } },
-                ],
+                content: conteudoVisao,
               },
             ],
           })
@@ -175,11 +200,13 @@ routerAdd(
             {
               role: 'system',
               content:
-                'Você é o Analista Clínico de Exames da Clínica SOUL. Recebe a extração completa de um exame e produz uma ANÁLISE CLÍNICA DETALHADA em português para o profissional responsável: ' +
-                '(1) valores alterados vs. valores de referência; (2) padrões e correlações entre achados; ' +
-                '(3) pontos de atenção clínica e possíveis implicações funcionais; ' +
-                '(4) sugestão de leitura/conduta para o profissional (sem prescrever tratamento). ' +
-                'Seja específico e cite os valores. Formato: tópicos com marcador "-" agrupados por tema. Sem tabelas markdown. Idioma: Português (Brasil).',
+                'Você é o Organizador de Exames da Clínica SOUL. Recebe a EXTRAÇÃO FIEL de um exame e apenas REORGANIZA os dados já extraídos, sem acrescentar nada e sem alterar nada: ' +
+                '(1) agrupe os resultados por tema/seção do exame, cada item com valor, unidade e valor de referência EXATAMENTE como estão na extração; ' +
+                '(2) destaque como alterado SOMENTE o que o PRÓPRIO documento marca como alterado/reagente/fora da faixa; ' +
+                '(3) traga a conclusão apenas se ela estiver escrita no documento. ' +
+                'NÃO opine, NÃO interprete clinicamente, NÃO explique causas, NÃO sugira conduta, encaminhamento ou tratamento, ' +
+                'NÃO invente, complete ou corrija dado algum — se um dado não está na extração, omita-o. ' +
+                'Formato: tópicos com marcador "-" agrupados por tema. Sem tabelas markdown. Idioma: Português (Brasil).',
             },
             {
               role: 'user',
@@ -194,7 +221,7 @@ routerAdd(
       if (!analise) {
         return e.json(502, {
           error:
-            'A inteligência artificial não retornou a análise clínica do exame. Seus dados continuam intactos. Use "Tentar novamente".',
+            'A inteligência artificial não retornou a organização dos dados do exame. Seus dados continuam intactos. Use "Tentar novamente".',
           motivo: 'ia_sem_resposta',
         })
       }
@@ -248,7 +275,7 @@ routerAdd(
         logRec.set('paciente_id', registro.getString('paciente_id') || '')
         logRec.set(
           'detalhes',
-          'Análise completa com IA do exame "' + nomeArquivo + '" (extração + análise clínica)',
+          'Leitura com IA do exame "' + nomeArquivo + '" (extração + organização fiel dos dados)',
         )
         $app.save(logRec)
       } catch (auditErr) {
