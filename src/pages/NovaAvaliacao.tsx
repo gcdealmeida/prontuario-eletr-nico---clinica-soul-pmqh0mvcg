@@ -59,7 +59,12 @@ import { ESPECIALIDADE_COLORS, formatDataHoraPTBR } from '@/lib/constants'
 import { FormFisioterapia } from '@/components/fisioterapia/FormFisioterapia'
 import { FormPersonal } from '@/components/personal/FormPersonal'
 import { SecaoAnexos } from '@/components/prontuario/SecaoAnexos'
-import { normalizarAnexos, salvarAnexos, type AnexoProntuario } from '@/services/anexos'
+import {
+  carregarAnexosAvaliacao,
+  normalizarAnexos,
+  salvarAnexos,
+  type AnexoProntuario,
+} from '@/services/anexos'
 import type { AnaliseExameIaItem } from '@/services/analiseExamesIa'
 
 /**
@@ -256,7 +261,13 @@ export default function NovaAvaliacao() {
           setSelectedPacienteId(res.paciente_id)
           setSelectedEspecialidade(preEspecialidade)
           setFormData(res)
-          setAnexosProntuario(normalizarAnexos(res?.anexos))
+          // Une os registros de avaliacao_anexos (arquivo real) com o JSON legado
+          carregarAnexosAvaliacao(editId, res?.anexos)
+            .then((lista) => {
+              if (lista.length > 0) setAnexosProntuario(lista)
+              else setAnexosProntuario(normalizarAnexos(res?.anexos))
+            })
+            .catch(() => setAnexosProntuario(normalizarAnexos(res?.anexos)))
           setActiveRecordId(editId)
           setStep(2)
         })
@@ -276,7 +287,13 @@ export default function NovaAvaliacao() {
               // Preservar dados preenchidos
               id: rascunhoAberto.id,
             }))
-            setAnexosProntuario(normalizarAnexos(rascunhoAberto?.anexos))
+            // Une os registros de avaliacao_anexos (arquivo real) com o JSON legado
+            carregarAnexosAvaliacao(rascunhoAberto.id, rascunhoAberto?.anexos)
+              .then((lista) => {
+                if (lista.length > 0) setAnexosProntuario(lista)
+                else setAnexosProntuario(normalizarAnexos(rascunhoAberto?.anexos))
+              })
+              .catch(() => setAnexosProntuario(normalizarAnexos(rascunhoAberto?.anexos)))
           }
         })
         .catch(() => {})
@@ -475,12 +492,24 @@ export default function NovaAvaliacao() {
         // Anexos do prontuário: persistir junto com o rascunho silencioso.
         // Falha NÃO bloqueia o salvamento — só avisa.
         if (anexosProntuario.length > 0) {
-          const resAnexos = await salvarAnexos(col, targetRecordId, anexosProntuario)
-          setAnexosProntuario(resAnexos.anexos)
-          if (!resAnexos.ok) {
+          try {
+            const resAnexos = await salvarAnexos(col, targetRecordId, anexosProntuario, {
+              pacienteId: selectedPacienteId,
+              userId: user?.id,
+              especialidade: selectedEspecialidade,
+            })
+            setAnexosProntuario(resAnexos.anexos)
+            if (!resAnexos.ok) {
+              avisoFalhaAnexos([
+                resAnexos.erro ||
+                  'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+              ])
+            }
+          } catch (errAnexos) {
+            // Falha de anexo NUNCA aborta o salvamento da avaliação.
+            console.warn('[NovaAvaliacao] falha ao salvar anexos do rascunho:', errAnexos)
             avisoFalhaAnexos([
-              resAnexos.erro ||
-                'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+              'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
             ])
           }
         }
@@ -490,12 +519,23 @@ export default function NovaAvaliacao() {
           setActiveRecordId(created.id)
           // Registro recém-criado: já persistir os anexos escolhidos
           if (anexosProntuario.length > 0) {
-            const resAnexos = await salvarAnexos(col, created.id, anexosProntuario)
-            setAnexosProntuario(resAnexos.anexos)
-            if (!resAnexos.ok) {
+            try {
+              const resAnexos = await salvarAnexos(col, created.id, anexosProntuario, {
+                pacienteId: selectedPacienteId,
+                userId: user?.id,
+                especialidade: selectedEspecialidade,
+              })
+              setAnexosProntuario(resAnexos.anexos)
+              if (!resAnexos.ok) {
+                avisoFalhaAnexos([
+                  resAnexos.erro ||
+                    'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+                ])
+              }
+            } catch (errAnexos) {
+              console.warn('[NovaAvaliacao] falha ao salvar anexos do rascunho:', errAnexos)
               avisoFalhaAnexos([
-                resAnexos.erro ||
-                  'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
+                'Os anexos não puderam ser gravados no servidor e serão salvos junto na próxima vez.',
               ])
             }
           }
@@ -1028,12 +1068,25 @@ export default function NovaAvaliacao() {
       // Anexos do prontuário: persistir junto com a avaliação.
       // Falha de anexo NUNCA bloqueia o salvamento — só avisa (criterion 4).
       if (anexosProntuario.length > 0 && savedRecordId) {
-        const resAnexos = await salvarAnexos(col, savedRecordId, anexosProntuario)
-        setAnexosProntuario(resAnexos.anexos)
-        if (!resAnexos.ok) {
+        try {
+          const resAnexos = await salvarAnexos(col, savedRecordId, anexosProntuario, {
+            pacienteId: selectedPacienteId,
+            userId: user?.id,
+            especialidade: selectedEspecialidade,
+          })
+          setAnexosProntuario(resAnexos.anexos)
+          if (!resAnexos.ok) {
+            avisoFalhaAnexos([
+              resAnexos.erro ||
+                'A avaliação foi salva, mas os anexos não puderam ser gravados no servidor. Tente salvá-los novamente.',
+            ])
+          }
+        } catch (errAnexos) {
+          // Falha de anexo NUNCA aborta a conclusão da avaliação (os dados do
+          // formulário já estão gravados).
+          console.warn('[NovaAvaliacao] falha ao salvar anexos na conclusão:', errAnexos)
           avisoFalhaAnexos([
-            resAnexos.erro ||
-              'A avaliação foi salva, mas os anexos não puderam ser gravados no servidor. Tente salvá-los novamente.',
+            'A avaliação foi salva, mas os anexos não puderam ser gravados no servidor. Tente salvá-los novamente.',
           ])
         }
       }

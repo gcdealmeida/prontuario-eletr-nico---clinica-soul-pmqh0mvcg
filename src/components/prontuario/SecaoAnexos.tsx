@@ -102,7 +102,7 @@ export function SecaoAnexos({
       anexo_id: anexo.id,
       nome_arquivo: anexo.nome,
       tipo: anexo.tipo,
-      arquivo_base64: anexo.arquivo_base64,
+      arquivo_base64: anexo.arquivo_base64 || '',
     })
     setAnexoEmAnalise(null)
     clearTimeout(timerEtapa)

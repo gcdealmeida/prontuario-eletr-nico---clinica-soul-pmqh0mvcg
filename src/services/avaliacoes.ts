@@ -851,7 +851,7 @@ export async function analisarAnexoIa(
     res = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: token ? `Bearer ${token}` : '',
+        Authorization: token || '',
       },
       body: formData,
     })

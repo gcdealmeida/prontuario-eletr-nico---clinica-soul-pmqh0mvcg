@@ -16,6 +16,7 @@ import {
   Check,
 } from 'lucide-react'
 import { getFileUrl, analisarAnexoIa } from '@/services/avaliacoes'
+import { enfileirarComRetryIa } from '@/lib/filaIa'
 import type { AnalisarAnexoIaParams, AnexoDadosExtraidos } from '@/services/avaliacoes'
 import { prepararAnexoParaIa, TAMANHO_LOTE_PADRAO } from '@/lib/anexoIaPreparo'
 import { useToast } from '@/hooks/use-toast'
@@ -224,7 +225,8 @@ export const Etapa6Anexos: React.FC<Etapa6AnexosProps> = ({
         onProgresso(rotulo)
         try {
           const params = montarParams(fileOrName, sub, nomeArquivo, arquivoCru)
-          const res = await analisarAnexoIa(params)
+          // Fila serializada + retry 429: uma chamada de IA por vez no app todo.
+          const res = await enfileirarComRetryIa(() => analisarAnexoIa(params))
           if (res?.resumo) conteudos.push(res.resumo)
           if (res?.dados_extraidos) {
             temDado = true
@@ -305,8 +307,8 @@ export const Etapa6Anexos: React.FC<Etapa6AnexosProps> = ({
           )
         }
         setProgressoMap((prev) => ({ ...prev, [fileName]: 'Lendo com IA...' }))
-        const res = await analisarAnexoIa(
-          montarParams(fileOrName, [], fileName, preparo.arquivoCru),
+        const res = await enfileirarComRetryIa(() =>
+          analisarAnexoIa(montarParams(fileOrName, [], fileName, preparo.arquivoCru)),
         )
         if (!res?.resumo) {
           throw new Error(

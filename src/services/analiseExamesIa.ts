@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import type { Especialidade } from '@/types/database'
+import { enfileirarComRetryIa } from '@/lib/filaIa'
 
 /**
  * Análise completa de exames anexados ao prontuário por IA (migration 0080).
@@ -79,7 +80,7 @@ export async function analisarExameComIa(params: {
   tipo: string
   arquivo_base64: string
 }): Promise<ResultadoAnaliseExame> {
-  try {
+  const executar = async (): Promise<ResultadoAnaliseExame> => {
     const token = pb.authStore.token
     if (!token) {
       return { ok: false, erro: 'Sessão expirada. Faça login novamente para analisar o exame.' }
@@ -125,6 +126,10 @@ export async function analisarExameComIa(params: {
       }
     }
     return { ok: true, analise: item, aviso: dados.aviso }
+  }
+  try {
+    // Fila serializada + retry 429: uma chamada de IA por vez no app todo.
+    return await enfileirarComRetryIa(executar)
   } catch (err) {
     console.warn('[analiseExamesIa] falha na análise do exame:', err)
     return {
