@@ -155,6 +155,83 @@ routerAdd(
       }
 
       // ------------------------------------------------------------------
+      // 1b. Fallback (migration 0082): anexo real na coleção `avaliacao_anexos`.
+      // Quando o payload não trouxe arquivo (multipart) nem data URL(s), o
+      // conteúdo do anexo novo está no campo FILE nativo `arquivo` de um
+      // registro em `avaliacao_anexos` — buscado por id do registro,
+      // anexo_cliente_id (id gerado no cliente) ou por avaliacao_id + nome.
+      // Mesma guarda do hook irmão analise_exame_ia.js: o 422 de leitura só
+      // acontece DEPOIS desta tentativa.
+      // ------------------------------------------------------------------
+      let anexoRec = null
+      if (!fileContentMarkdown && files.length === 0 && paginasBase64.length === 0) {
+        const anexoBuscaId = (body.anexo_id || body.anexo_cliente_id || '').trim()
+        if (anexoBuscaId) {
+          try {
+            anexoRec = $app.findRecordById('avaliacao_anexos', anexoBuscaId)
+          } catch (_) {
+            try {
+              const achados = $app.findRecordsByFilter(
+                'avaliacao_anexos',
+                'anexo_cliente_id = {:aid}',
+                '-created',
+                1,
+                0,
+                { aid: anexoBuscaId },
+              )
+              if (achados.length > 0) anexoRec = achados[0]
+            } catch (anexoErr) {
+              console.log('[anexos-ia] Busca do anexo em avaliacao_anexos falhou:', anexoErr)
+            }
+          }
+        }
+        if (!anexoRec && existingRecordId && (existingFilename || fileName)) {
+          const nomeBusca = existingFilename || fileName
+          try {
+            const achadosPorNome = $app.findRecordsByFilter(
+              'avaliacao_anexos',
+              'avaliacao_id = {:aid} && nome = {:nome}',
+              '-created',
+              1,
+              0,
+              { aid: existingRecordId, nome: nomeBusca },
+            )
+            if (achadosPorNome.length > 0) anexoRec = achadosPorNome[0]
+          } catch (nomeErr) {
+            console.log('[anexos-ia] Busca do anexo por avaliacao_id+nome falhou:', nomeErr)
+          }
+        }
+        if (anexoRec) {
+          const idAnexo = anexoRec.getString('id') || ''
+          const nomeRec = anexoRec.getString('nome') || ''
+          if (nomeRec) {
+            fileName = nomeRec
+            fileExt = (fileName.split('.').pop() || '').toLowerCase()
+          }
+          try {
+            const docRes = $documents.toMarkdown({
+              record: anexoRec,
+              field: 'arquivo',
+            })
+            fileContentMarkdown = (docRes.markdown || '').trim()
+            isTruncated = !!docRes.truncated
+            console.log(
+              '[anexos-ia] toMarkdown (FILE avaliacao_anexos ' +
+                idAnexo +
+                '): ' +
+                fileContentMarkdown.length +
+                ' chars',
+            )
+          } catch (docErr) {
+            console.log(
+              '[anexos-ia] Texto não extraível do FILE do anexo (' + fileName + '):',
+              docErr,
+            )
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------
       // 2. Visão multimodal com as páginas data URL enviadas pelo navegador
       //    ('arquivo_base64' ou 'arquivo_base64s' JSON array — rasterizadas
       //    via pdf.js no cliente). Usado quando: é imagem, OU documento sem
