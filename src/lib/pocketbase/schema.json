@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:39:18.726Z",
+  "generatedAt": "2026-12-04T09:02:09.252Z",
   "collections": [
     {
       "name": "users",
@@ -3929,6 +3929,74 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_conteudo_exercicio_norm ON conteudo_exercicios (exercicio_normalizado)"
       ]
+    },
+    {
+      "name": "avaliacao_anexos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.access_status = 'approved' && ((@request.auth.role = 'adm' || @request.auth.role = 'admin' || @request.auth.role = 'secretaria') || user_id = @request.auth.id || (@collection.vinculos_pacientes.paciente_id ?= paciente_id && @collection.vinculos_pacientes.profissional_id ?= @request.auth.id))",
+        "view": "@request.auth.id != '' && @request.auth.access_status = 'approved' && ((@request.auth.role = 'adm' || @request.auth.role = 'admin' || @request.auth.role = 'secretaria') || user_id = @request.auth.id || (@collection.vinculos_pacientes.paciente_id ?= paciente_id && @collection.vinculos_pacientes.profissional_id ?= @request.auth.id))",
+        "create": "@request.auth.id != '' && @request.auth.access_status = 'approved' && ((@request.auth.role = 'adm' || @request.auth.role = 'admin' || @request.auth.role = 'secretaria') || @request.body.user_id = @request.auth.id) && @request.body.paciente_id != '' && @request.body.avaliacao_id != ''",
+        "update": "@request.auth.id != '' && @request.auth.access_status = 'approved' && ((@request.auth.role = 'adm' || @request.auth.role = 'admin' || @request.auth.role = 'secretaria') || user_id = @request.auth.id || (@collection.vinculos_pacientes.paciente_id ?= paciente_id && @collection.vinculos_pacientes.profissional_id ?= @request.auth.id))",
+        "delete": "@request.auth.id != '' && @request.auth.access_status = 'approved' && ((@request.auth.role = 'adm' || @request.auth.role = 'admin' || @request.auth.role = 'secretaria') || user_id = @request.auth.id || (@collection.vinculos_pacientes.paciente_id ?= paciente_id && @collection.vinculos_pacientes.profissional_id ?= @request.auth.id))"
+      },
+      "fields": [
+        {
+          "name": "paciente_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "avaliacao_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "especialidade",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tamanho",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "arquivo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexo_cliente_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": []
     }
   ]
 }
