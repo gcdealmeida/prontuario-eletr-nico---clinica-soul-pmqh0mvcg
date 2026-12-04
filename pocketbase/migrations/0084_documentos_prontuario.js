@@ -59,17 +59,7 @@ migrate(
       col.fields.add(new AutodateField({ name: 'updated', onCreate: true, onUpdate: true }))
     }
 
-    // A criação real do índice acontece no app.save — se algum já existir
-    // (deploy anterior), o save lança "index definition already exists" e é
-    // ignorado: campos/regras já foram salvos no save anterior.
-    try {
-      col.addIndex('idx_docpront_paciente', ['paciente_id'], {})
-      col.addIndex('idx_docpront_avaliacao', ['avaliacao_id'], {})
-      col.addIndex('idx_docpront_autor', ['autor_id'], {})
-      app.save(col)
-    } catch (_) {
-      // Índice já existe em deploy anterior: segue.
-    }
+    app.save(col)
 
     // Regras de API no padrão 0064: acesso aprovado + (adm/secretária via
     // e-mails master, roles) OU autor do registro OU vínculo/liberação do

@@ -29,6 +29,7 @@ import { VisualizacaoPersonal } from '@/components/personal/VisualizacaoPersonal
 import { SecaoEvolucoes } from '@/components/SecaoEvolucoes'
 import { ModalAlertaReavaliacao } from '@/components/ModalAlertaReavaliacao'
 import { ModalRelatorioIa } from '@/components/ModalRelatorioIa'
+import ModalEmissaoDocumento from '@/components/ModalEmissaoDocumento'
 import { ModalResumoEvolucaoIa } from '@/components/ModalResumoEvolucaoIa'
 import { ListaAnexosLeitura } from '@/components/prontuario/ListaAnexosLeitura'
 import { normalizarAnexos } from '@/services/anexos'
@@ -61,6 +62,8 @@ export default function AvaliacaoDetalhe() {
 
   // Modal Relatório IA
   const [modalRelatorioIaOpen, setModalRelatorioIaOpen] = useState(false)
+  // Modal de Emissão de Documentos (atestado, encaminhamento, relatórios)
+  const [modalEmissaoDocOpen, setModalEmissaoDocOpen] = useState(false)
   const [modalResumoIaOpen, setModalResumoIaOpen] = useState(false)
   const [modoImpressaoProntuario, setModoImpressaoProntuario] = useState<
     'tudo' | 'somente_avaliacao'
@@ -219,6 +222,17 @@ export default function AvaliacaoDetalhe() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* BOTÃO DE EMISSÃO DE DOCUMENTOS (ATESTADO, ENCAMINHAMENTO, RELATÓRIOS) */}
+            <Button
+              size="sm"
+              onClick={() => setModalEmissaoDocOpen(true)}
+              className="bg-[#6A402D] hover:bg-[#7B4E36] text-white font-bold rounded-xl h-9 px-4 text-xs flex items-center gap-2 shadow-md transition-all hover:scale-[1.02] active:scale-[0.98]"
+              title="Emitir atestado, encaminhamento ou relatórios a partir deste prontuário"
+            >
+              <FileText className="h-4 w-4" />
+              <span className="tracking-wide">Emitir documento</span>
+            </Button>
+
             {/* BOTÃO IA PARA EMISSÃO DE RELATÓRIOS OTIMIZADOS EM DESTAQUE SOUL */}
             <Button
               size="sm"
@@ -706,6 +720,19 @@ export default function AvaliacaoDetalhe() {
         <ModalRelatorioIa
           open={modalRelatorioIaOpen}
           onOpenChange={setModalRelatorioIaOpen}
+          pacienteId={avaliacao.paciente_id}
+          pacienteNome={pacNome}
+          pacienteCpf={pacCpf}
+          avaliacaoId={avaliacao.id}
+          especialidade={espParam}
+          dadosProntuario={avaliacao}
+          profissionalResponsavel={avaliacao.profissional_responsavel}
+        />
+
+        {/* MODAL DE EMISSÃO DE DOCUMENTOS (ATESTADO / ENCAMINHAMENTO / RELATÓRIOS) */}
+        <ModalEmissaoDocumento
+          open={modalEmissaoDocOpen}
+          onOpenChange={setModalEmissaoDocOpen}
           pacienteId={avaliacao.paciente_id}
           pacienteNome={pacNome}
           pacienteCpf={pacCpf}
