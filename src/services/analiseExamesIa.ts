@@ -26,9 +26,15 @@ export interface AnaliseExameIaItem {
   criado_em?: string
 }
 
-export type ResultadoAnaliseExame =
-  | { ok: true; analise: AnaliseExameIaItem; aviso?: string }
-  | { ok: false; erro: string; motivo?: string }
+export interface ResultadoAnaliseExame {
+  ok: boolean
+  analise?: AnaliseExameIaItem
+  aviso?: string
+  /** Mensagem de erro em português quando ok = false. */
+  erro?: string
+  /** Motivo da falha (ex.: 'documento_ilegivel') para o cliente escolher o caminho. */
+  motivo?: string
+}
 
 const COLECOES: Record<string, string> = {
   Fisioterapia: 'avaliacoes_fisioterapia',
@@ -274,7 +280,7 @@ export async function reanalisarExamePorImagens(params: {
         mesclar_extracao: i > 0 || !ehUltima ? true : paginas.length > 1,
       }),
     )
-    if (!res.ok) return res
+    if (!res.ok || !res.analise) return res
     analises.push(res.analise)
     if (res.aviso) avisoFinal = res.aviso
   }

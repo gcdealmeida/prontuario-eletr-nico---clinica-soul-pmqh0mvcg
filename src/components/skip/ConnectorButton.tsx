@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após a conexão/desconexão concluir com sucesso (ex.: recarregar dados da tela). */
+  /** Chamado após conectar com sucesso (ex.: recarregar a grade da agenda). */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -75,7 +75,6 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
-        onConnected?.()
       } else {
         await connect(toolkit)
         onConnected?.()

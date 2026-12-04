@@ -100,7 +100,7 @@ export function SecaoAnexos({
     clearTimeout(timerImagens)
     setProgressoImagens(undefined)
     setAnexoEmAnalise(null)
-    if (resImg.ok) {
+    if (resImg.ok && resImg.analise) {
       setFalhouSemTexto(false)
       setItemPainel(resImg.analise)
       setPainelAnexoId(anexo.id)
@@ -148,7 +148,7 @@ export function SecaoAnexos({
       arquivo_base64: anexo.arquivo_base64 || '',
     })
     clearTimeout(timerEtapa)
-    if (res.ok) {
+    if (res.ok && res.analise) {
       setAnexoEmAnalise(null)
       setItemPainel(res.analise)
       setPainelAnexoId(anexo.id)
