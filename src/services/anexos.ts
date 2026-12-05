@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
+import { dispararEventoProntuario } from './eventosProntuario'
 
 /**
  * Anexos de arquivos ao prontuário/avaliação.
@@ -253,6 +254,14 @@ export async function salvarAnexos(
           mapeado.arquivo_base64 = anexo.arquivo_base64 // preview de imagem em memória
           mapeado.arquivo = anexo.arquivo
           salvos.push(mapeado)
+          // Auditoria na Timeline (fire-and-forget): nome do arquivo + quem anexou.
+          dispararEventoProntuario({
+            pacienteId: contexto.pacienteId,
+            tipo: 'Anexo',
+            titulo: `Anexo incluído: ${mapeado.nome}`,
+            descricao: `Arquivo anexado ao prontuário (${formatarTamanhoAnexo(mapeado.tamanho)}).`,
+            especialidade: contexto.especialidade,
+          })
         } else {
           erros.push(`"${anexo.nome}": o servidor não confirmou o arquivo gravado.`)
         }

@@ -102,9 +102,11 @@ export async function filtrarAvaliacoesPorPerfil<
 }
 
 export async function getTimelineByPaciente(pacienteId: string) {
+  // -created como desempate: eventos do mesmo dia (data_evento = date) ficam
+  // em ordem de gravação, do mais recente para o mais antigo.
   return await pb.collection('timeline').getFullList<TimelineRecord>({
     filter: `paciente_id = "${pacienteId}"`,
-    sort: '-data_evento',
+    sort: '-data_evento,-created',
     expand: 'paciente_id',
   })
 }

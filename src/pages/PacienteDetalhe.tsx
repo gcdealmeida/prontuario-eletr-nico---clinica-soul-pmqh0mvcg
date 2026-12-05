@@ -19,6 +19,12 @@ import {
   Info,
   Dumbbell,
   AlertTriangle,
+  User,
+  FolderPlus,
+  ClipboardPlus,
+  FilePlus2,
+  Paperclip,
+  Dumbbell as DumbbellIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -66,6 +72,7 @@ import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck, ClipboardList } from 'lucide-react'
 import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
 import { ModalEditarDados } from '@/components/editarDados/ModalEditarDados'
+import { dispararEventoProntuario } from '@/services/eventosProntuario'
 
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
@@ -80,6 +87,28 @@ const ITENS_REGUA: { valor: SecaoPrincipal; rotulo: string; icone: LucideIcon }[
   { valor: 'programas', rotulo: 'Programa de Exercícios', icone: Dumbbell },
   { valor: 'avaliacoes', rotulo: 'Avaliações', icone: FileText },
 ]
+
+/** Ícone por tipo de evento da Timeline (auditoria do prontuário). */
+function visualTipoTimeline(tipo: string): { icone: LucideIcon } {
+  switch (tipo) {
+    case 'Cadastro':
+      return { icone: FolderPlus }
+    case 'Evolução':
+      return { icone: ClipboardPlus }
+    case 'Documento':
+      return { icone: FilePlus2 }
+    case 'Anexo':
+      return { icone: Paperclip }
+    case 'Programa':
+      return { icone: DumbbellIcon }
+    case 'Avaliação':
+      return { icone: FileText }
+    case 'Consulta':
+      return { icone: Calendar }
+    default:
+      return { icone: FileText }
+  }
+}
 
 /**
  * Snapshot serializado de todos os campos editáveis da aba Dados Pessoais,
@@ -294,11 +323,20 @@ export default function PacienteDetalhe() {
     setEdicaoDadosOpen(true)
   }
 
-  // Salvamento da janela única EDITAR DADOS: atualiza a página sem reload.
+  // Salvamento da janela única EDITAR DADOS: atualiza a página sem reload e
+  // registra o evento de auditoria "Cadastro" na Timeline do paciente.
   const aoSalvarCadastroInicial = (atualizado: PacienteRecord) => {
     setPaciente(atualizado)
     sincronizarEstadosDePaciente(atualizado)
     dadosIniciaisRef.current = montarSnapshotDadosPessoais(atualizado)
+    if (atualizado.id) {
+      dispararEventoProntuario({
+        pacienteId: atualizado.id,
+        tipo: 'Cadastro',
+        titulo: 'Dados do cadastro editados (EDITAR DADOS)',
+        descricao: 'Cadastro e anamnese inicial atualizados via EDITAR DADOS.',
+      })
+    }
   }
 
   const sincronizarEstadosDePaciente = (p: PacienteRecord) => {
@@ -560,6 +598,12 @@ export default function PacienteDetalhe() {
       toast({
         title: 'Dados salvos com sucesso!',
         description: 'O prontuário do paciente foi atualizado.',
+      })
+      dispararEventoProntuario({
+        pacienteId: id,
+        tipo: 'Cadastro',
+        titulo: 'Dados pessoais editados no prontuário',
+        descricao: 'Dados pessoais e endereço atualizados na aba Dados do prontuário.',
       })
     } catch (err: any) {
       // Em caso de falha, NÃO limpa o formulário: o que foi digitado permanece na tela
@@ -908,7 +952,8 @@ export default function PacienteDetalhe() {
             <div>
               <h2 className="text-lg font-bold text-gray-900">Histórico do Paciente</h2>
               <p className="text-xs text-gray-400">
-                Visualização unificada de consultas, avaliações multidisciplinares e notas.
+                Tudo que acontece no prontuário — cadastro, evoluções, avaliações, programas,
+                documentos e anexos — com quem fez e quando.
               </p>
             </div>
           </div>
@@ -928,6 +973,8 @@ export default function PacienteDetalhe() {
               {timeline.map((item, index) => {
                 const esp = item.especialidade || 'Fisioterapia'
                 const colorConfig = ESPECIALIDADE_COLORS[esp] || ESPECIALIDADE_COLORS.Fisioterapia
+                const visual = visualTipoTimeline(item.tipo)
+                const IconeTipo = visual.icone
                 const isExpanded = !!expandedNodes[item.id]
 
                 return (
@@ -938,9 +985,11 @@ export default function PacienteDetalhe() {
                   >
                     {/* Timeline Dot with specialty color */}
                     <span
-                      className="absolute -left-6 sm:-left-8 top-1.5 h-6 w-6 rounded-full border-4 border-white shadow-sm flex items-center justify-center"
+                      className="absolute -left-6 sm:-left-8 top-1.5 h-6 w-6 rounded-full border-4 border-white shadow-sm flex items-center justify-center text-white"
                       style={{ backgroundColor: colorConfig.hex }}
-                    />
+                    >
+                      <IconeTipo className="h-3 w-3" aria-hidden="true" />
+                    </span>
 
                     <div
                       onClick={() => toggleNode(item.id)}
@@ -962,6 +1011,15 @@ export default function PacienteDetalhe() {
                           <span className="text-xs text-gray-500 font-medium">
                             {formatDataHoraPTBR(item.data_evento)}
                           </span>
+                          {item.autor && (
+                            <>
+                              <span className="text-xs text-gray-400">•</span>
+                              <span className="text-xs text-gray-500 font-medium flex items-center gap-1">
+                                <User className="h-3 w-3 text-gray-400" aria-hidden="true" />
+                                {item.autor}
+                              </span>
+                            </>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1 text-xs text-gray-400">

@@ -77,10 +77,12 @@ export async function createPrograma(data: Partial<ProgramaAcompanhamentoRecord>
     if (prog.paciente_id) {
       await createTimelineEvent({
         paciente_id: prog.paciente_id,
-        tipo: 'Avaliação',
-        especialidade: 'Personal',
+        tipo: 'Programa',
         titulo: `Programa de Exercícios: ${prog.nome}`,
         conteudo: `Periodização de ${prog.total_periodos} ${prog.unidade_duracao} cadastrada com status ${prog.status}.`,
+        autor:
+          pb.authStore.record?.name || pb.authStore.record?.email?.split('@')[0] || 'Profissional',
+        autor_id: userId || '',
         data_evento: new Date().toISOString(),
       })
     }

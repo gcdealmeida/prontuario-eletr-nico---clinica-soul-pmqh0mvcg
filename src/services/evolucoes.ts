@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { EvolucaoRecord, Especialidade } from '@/types/database'
 import { createTimelineEvent, filtrarAvaliacoesPorPerfil } from './avaliacoes'
+import { dispararEventoProntuario } from './eventosProntuario'
 
 /**
  * Redundância defensiva client-side da regra do dono do produto (backend:
@@ -99,10 +100,12 @@ export async function createEvolucao(
 
       await createTimelineEvent({
         paciente_id: record.paciente_id,
-        tipo: 'Nota',
+        tipo: 'Evolução',
         especialidade: record.especialidade as Especialidade,
         titulo: `${prefixo}Evolução Clínica ${record.especialidade}${reg} - ${record.assinado_por_nome || record.profissional || 'Profissional'}`,
         conteudo: resumo,
+        autor: record.assinado_por_nome || record.profissional,
+        autor_id: record.assinado_por_user_id,
         data_evento: record.assinado_em || record.data_evolucao || new Date().toISOString(),
       })
     } catch (err) {
@@ -150,10 +153,12 @@ export async function updateEvolucao(id: string, data: Partial<EvolucaoRecord>) 
 
       await createTimelineEvent({
         paciente_id: updatedRecord.paciente_id,
-        tipo: 'Nota',
+        tipo: 'Evolução',
         especialidade: updatedRecord.especialidade as Especialidade,
         titulo: `${prefixo}Evolução Clínica ${updatedRecord.especialidade}${reg} - ${updatedRecord.assinado_por_nome || updatedRecord.profissional}`,
         conteudo: resumo,
+        autor: updatedRecord.assinado_por_nome || updatedRecord.profissional,
+        autor_id: updatedRecord.assinado_por_user_id,
         data_evento:
           updatedRecord.assinado_em || updatedRecord.data_evolucao || new Date().toISOString(),
       })

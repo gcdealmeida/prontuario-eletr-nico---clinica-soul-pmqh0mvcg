@@ -23,7 +23,15 @@ export type StatusPaciente = 'Ativo' | 'Inativo' | 'Pré-cadastro'
 
 export type StatusConsulta = 'Agendada' | 'Confirmada' | 'Concluída' | 'Cancelada'
 
-export type TipoTimeline = 'Consulta' | 'Avaliação' | 'Nota'
+export type TipoTimeline =
+  | 'Consulta'
+  | 'Avaliação'
+  | 'Nota'
+  | 'Cadastro'
+  | 'Evolução'
+  | 'Documento'
+  | 'Anexo'
+  | 'Programa'
 
 export type StatusAvaliacao = 'Rascunho' | 'Concluída'
 
@@ -220,6 +228,10 @@ export interface TimelineRecord {
   titulo: string
   conteudo?: string
   data_evento: string
+  /** Nome do profissional que fez a ação (auditoria, migration 0086). */
+  autor?: string
+  /** Id do usuário que fez a ação (auditoria, migration 0086). */
+  autor_id?: string
   created: string
   updated: string
   expand?: {

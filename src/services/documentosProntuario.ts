@@ -8,6 +8,7 @@
 
 import pb from '@/lib/pocketbase/client'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { dispararEventoProntuario } from './eventosProntuario'
 
 export type TipoDocumento =
   | 'atestado'
@@ -107,6 +108,22 @@ export async function salvarDocumentoProntuario(dados: {
       campos_extras: JSON.stringify(dados.campos_extras || {}),
       emitido: true,
     })
+
+    // Auditoria na Timeline do paciente (fire-and-forget, nunca bloqueia a emissão).
+    const rotuloTipo: Record<string, string> = {
+      atestado: 'Atestado',
+      relatorio_acompanhamento: 'Relatório de Acompanhamento Médico',
+      encaminhamento: 'Encaminhamento',
+      relatorio_convenio: 'Relatório para Convênio',
+    }
+    dispararEventoProntuario({
+      pacienteId: dados.paciente_id,
+      tipo: 'Documento',
+      titulo: `Documento emitido: ${rotuloTipo[dados.tipo_documento] || dados.tipo_documento}`,
+      descricao: `${dados.titulo} — emitido por ${dados.autor_nome || 'profissional'}.`,
+      especialidade: dados.especialidade,
+    })
+
     return rec as unknown as DocumentoProntuarioRecord
   } catch (err) {
     throw new Error(getErrorMessage(err) || 'Não foi possível salvar o documento no prontuário.')

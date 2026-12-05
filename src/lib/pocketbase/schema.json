@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T12:04:06.075Z",
+  "generatedAt": "2026-12-05T12:17:04.311Z",
   "collections": [
     {
       "name": "users",
@@ -442,7 +442,16 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["Consulta", "Avaliação", "Nota"]
+          "selectValues": [
+            "Consulta",
+            "Avaliação",
+            "Nota",
+            "Cadastro",
+            "Evolução",
+            "Documento",
+            "Anexo",
+            "Programa"
+          ]
         },
         {
           "name": "especialidade",
@@ -482,6 +491,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "autor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "autor_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_timeline_paciente_data ON timeline (paciente_id, data_evento)"]
@@ -4111,73 +4132,6 @@
         }
       ],
       "indexes": []
-    },
-    {
-      "name": "eventos_prontuario",
-      "type": "base",
-      "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
-      },
-      "fields": [
-        {
-          "name": "paciente_id",
-          "type": "relation",
-          "required": true,
-          "system": false,
-          "collectionRef": "pacientes"
-        },
-        {
-          "name": "autor",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "autor_id",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "acao",
-          "type": "text",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "descricao",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "detalhe",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "created",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate"]
-        },
-        {
-          "name": "updated",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
-        }
-      ],
-      "indexes": [
-        "CREATE INDEX idx_eventos_prontuario_paciente ON eventos_prontuario (paciente_id, created)"
-      ]
     }
   ]
 }
