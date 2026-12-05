@@ -14,6 +14,7 @@ import {
   Filter,
   Bell,
   Sparkles,
+  Cake,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -27,10 +28,13 @@ import {
 } from '@/components/ui/select'
 import { getConsultas, updateConsulta } from '@/services/consultas'
 import { CartaoGoogleAgenda } from '@/components/CartaoGoogleAgenda'
+import { CartaoAniversariosGoogle } from '@/components/CartaoAniversariosGoogle'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { useEventosGoogle } from '@/hooks/useEventosGoogle'
 import { ModalSincronizacaoIcs } from '@/components/ModalSincronizacaoIcs'
 import { AlertCircle, Loader2 } from 'lucide-react'
+import { useAniversarios, rotuloDiaAniversario } from '@/hooks/useAniversarios'
+import { CartaoAniversario, ChipAniversarioSemana } from '@/components/AgendaAniversarios'
 import type { ConsultaRecord, Especialidade, StatusConsulta } from '@/types/database'
 import { ESPECIALIDADE_COLORS, formatHoraPTBR, formatDataPTBR, getInitials } from '@/lib/constants'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -55,6 +59,9 @@ export default function Agenda() {
     carregando: carregandoGoogle,
     recarregar: recarregarGoogle,
   } = useEventosGoogle(currentDate, viewMode)
+
+  // Aniversários dos pacientes (derivados de data_nascimento — automático para novos).
+  const { aniversariosDoDia, erro: erroAniversarios } = useAniversarios()
 
   const fetchConsultasData = async (dateForRange: Date = currentDate) => {
     try {
@@ -151,6 +158,8 @@ export default function Agenda() {
     return isSameDay(cDate, currentDate)
   })
 
+  const aniversariosDoDiaAtual = aniversariosDoDia(currentDate)
+
   // Dias da semana atual (Segunda a Domingo)
   const getDaysOfWeek = (date: Date) => {
     const d = new Date(date)
@@ -194,7 +203,8 @@ export default function Agenda() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">Agenda Clínica</h1>
           <p className="text-sm text-gray-500">
-            Acompanhamento de horários, consultas e atendimentos multidisciplinares.
+            Acompanhamento de horários, consultas, aniversários dos pacientes e atendimentos
+            multidisciplinares.
           </p>
         </div>
 
@@ -280,8 +290,11 @@ export default function Agenda() {
         </div>
       </div>
 
-      {/* Cartão Integração Google Agenda (conexão da conta do PRÓPRIO usuário) */}
-      <CartaoGoogleAgenda aoMudarConexao={recarregarGoogle} />
+      {/* Cartões de integração Google Agenda: leitura (existente) + escrita de aniversários (conexão da conta do PRÓPRIO usuário) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CartaoGoogleAgenda aoMudarConexao={recarregarGoogle} />
+        <CartaoAniversariosGoogle aoMudarConexao={recarregarGoogle} />
+      </div>
 
       {/* Erro/aviso da integração Google */}
       {erroGoogle && (
@@ -300,7 +313,9 @@ export default function Agenda() {
           <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
             <div>
               <h3 className="text-lg font-bold text-gray-900">
-                Horários do Dia ({consultasDoDia.length + eventosGoogleDoDia.length} consultas)
+                Horários do Dia (
+                {consultasDoDia.length + eventosGoogleDoDia.length + aniversariosDoDiaAtual.length}{' '}
+                itens)
               </h3>
               <p className="text-xs text-gray-400">
                 Clique na consulta para ver detalhes, alterar status ou iniciar a avaliação.
@@ -308,7 +323,9 @@ export default function Agenda() {
             </div>
           </div>
 
-          {consultasDoDia.length === 0 && eventosGoogleDoDia.length === 0 ? (
+          {consultasDoDia.length === 0 &&
+          eventosGoogleDoDia.length === 0 &&
+          aniversariosDoDiaAtual.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
               <CalendarIcon className="h-10 w-10 text-gray-300 mx-auto mb-2" />
               <h4 className="text-sm font-bold text-gray-800">Nenhum agendamento para este dia</h4>
@@ -325,6 +342,20 @@ export default function Agenda() {
             </div>
           ) : (
             <div className="space-y-3">
+              {erroAniversarios && <div className="text-xs text-gray-400">{erroAniversarios}</div>}
+              {aniversariosDoDiaAtual.length > 0 && (
+                <div className="flex items-center gap-2 mb-1">
+                  <Cake className="h-4 w-4 text-pink-500" aria-hidden="true" />
+                  <span className="text-xs font-bold text-pink-700">
+                    {aniversariosDoDiaAtual.length === 1
+                      ? `Aniversário em ${rotuloDiaAniversario(currentDate)}`
+                      : `${aniversariosDoDiaAtual.length} aniversários em ${rotuloDiaAniversario(currentDate)}`}
+                  </span>
+                </div>
+              )}
+              {aniversariosDoDiaAtual.map((p) => (
+                <CartaoAniversario key={p.paciente_id} paciente={p} />
+              ))}
               {carregandoGoogle && (
                 <div className="flex items-center gap-2 p-4 rounded-2xl border border-[#E3C89A] bg-[#FAF5EE]/60 text-xs text-[#73574A]">
                   <Loader2 className="h-4 w-4 animate-spin text-[#8C6527]" aria-hidden="true" />
@@ -556,7 +587,13 @@ export default function Agenda() {
 
                   {/* Day Appointment chips */}
                   <div className="space-y-1.5 flex-1 overflow-y-auto">
-                    {dayConsultas.length === 0 ? (
+                    {(() => {
+                      const aniversariosDoDiaSemana = aniversariosDoDia(dayDate)
+                      return aniversariosDoDiaSemana.map((p) => (
+                        <ChipAniversarioSemana key={p.paciente_id} paciente={p} />
+                      ))
+                    })()}
+                    {dayConsultas.length === 0 && aniversariosDoDia(dayDate).length === 0 ? (
                       <span className="text-[10px] text-gray-300 text-center block pt-4">
                         Livre
                       </span>

@@ -9,6 +9,10 @@ export const TOOLKIT_GOOGLE_CALENDAR = 'googlecalendar'
 // para que a importação não exiba em duplicidade o que o próprio app criou.
 export const MARCA_ORIGEM_APP = 'soul_agenda'
 
+// Marcador dos eventos de ANIVERSÁRIO criados pela sincronização de
+// aniversários (extendedProperties.private.tipo), para idempotência.
+export const MARCA_ANIVERSARIOS = 'soul_aniversario'
+
 export interface EventoGoogleAgenda {
   id: string
   titulo: string
