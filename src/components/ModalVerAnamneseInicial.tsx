@@ -9,7 +9,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import type { PacienteRecord } from '@/types/database'
 
 type ModalVerAnamneseInicialProps = {
@@ -78,7 +77,7 @@ export function ModalVerAnamneseInicial({
           </DialogHeader>
         </div>
 
-        <ScrollArea className="max-h-[55vh]">
+        <div className="overflow-y-auto max-h-[55vh] min-h-0">
           <div className="px-6 py-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2 pb-1">
               {paciente.origem_como_chegou && (
@@ -126,7 +125,7 @@ export function ModalVerAnamneseInicial({
               ))
             )}
           </div>
-        </ScrollArea>
+        </div>
 
         <DialogFooter className="px-6 py-4 bg-[#FDFBF7] border-t border-[#E9E1D2]/70">
           <div className="flex w-full flex-wrap items-center justify-between gap-2">

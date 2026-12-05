@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { updatePaciente } from '@/services/pacientes'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
@@ -193,7 +192,7 @@ export function ModalEditarCadastroInicial({
           </div>
         ) : (
           <form onSubmit={handleSalvar}>
-            <ScrollArea className="max-h-[55vh]">
+            <div className="overflow-y-auto max-h-[55vh] min-h-0">
               <div className="px-6 py-4 space-y-4">
                 {!temFormulario && (
                   <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
@@ -393,7 +392,7 @@ export function ModalEditarCadastroInicial({
                   </div>
                 </div>
               </div>
-            </ScrollArea>
+            </div>
 
             <DialogFooter className="px-6 py-4 bg-[#FDFBF7] border-t border-[#E9E1D2]/70">
               <Button

@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { updatePaciente, formatarEnderecoCompleto } from '@/services/pacientes'
+import { parseEnderecoLegado, deveUsarEnderecoLegado } from '@/lib/enderecoLegado'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 import { useToast } from '@/hooks/use-toast'
@@ -54,6 +54,44 @@ const mascararTelefone = (valor: string) => {
 }
 
 /**
+ * Texto do endereço legado (campo `endereco`, livre) quando os campos
+ * estruturados estão vazios — exibido para não perder o dado.
+ */
+function enderecoLegadoDoPaciente(p: PacienteRecord): string {
+  return deveUsarEnderecoLegado(p) ? (p.endereco || '').trim() : ''
+}
+
+/**
+ * Campos de endereço iniciais do formulário: usa os estruturados; se todos
+ * estiverem vazios e existir o texto legado, preenche via parse do legado.
+ */
+function inicializarEndereco(
+  p: PacienteRecord,
+): Pick<
+  CamposForm,
+  | 'endereco_rua'
+  | 'endereco_numero'
+  | 'endereco_complemento'
+  | 'endereco_bairro'
+  | 'endereco_cidade'
+  | 'endereco_estado'
+  | 'endereco_cep'
+> {
+  if (!deveUsarEnderecoLegado(p)) {
+    return {
+      endereco_rua: p.endereco_rua || '',
+      endereco_numero: p.endereco_numero || '',
+      endereco_complemento: p.endereco_complemento || '',
+      endereco_bairro: p.endereco_bairro || '',
+      endereco_cidade: p.endereco_cidade || '',
+      endereco_estado: p.endereco_estado || '',
+      endereco_cep: p.endereco_cep || '',
+    }
+  }
+  return parseEnderecoLegado(p.endereco || '')
+}
+
+/**
  * Janela rápida de edição dos DADOS PESSOAIS do paciente (mesmo padrão do
  * ModalEditarCadastroInicial): abre ali mesmo, campos preenchidos, salva via
  * updatePaciente sem recarregar a página. O formulário longo continua
@@ -70,6 +108,7 @@ export function ModalEditarDadosPessoais({
   const [saving, setSaving] = useState(false)
   const [loadingCep, setLoadingCep] = useState(false)
   const [cepFeedback, setCepFeedback] = useState<string | null>(null)
+  const enderecoLegado = enderecoLegadoDoPaciente(paciente)
 
   // Recarrega os dados atuais do paciente sempre que o modal abre.
   useEffect(() => {
@@ -80,13 +119,7 @@ export function ModalEditarDadosPessoais({
       data_nascimento: paciente.data_nascimento ? paciente.data_nascimento.substring(0, 10) : '',
       telefone: paciente.telefone || '',
       email: paciente.email || '',
-      endereco_rua: paciente.endereco_rua || '',
-      endereco_numero: paciente.endereco_numero || '',
-      endereco_complemento: paciente.endereco_complemento || '',
-      endereco_bairro: paciente.endereco_bairro || '',
-      endereco_cidade: paciente.endereco_cidade || '',
-      endereco_estado: paciente.endereco_estado || '',
-      endereco_cep: paciente.endereco_cep || '',
+      ...inicializarEndereco(paciente),
       observacoes: paciente.observacoes || '',
     })
     setCepFeedback(null)
@@ -205,7 +238,7 @@ export function ModalEditarDadosPessoais({
         </div>
 
         <form onSubmit={handleSalvar}>
-          <ScrollArea className="max-h-[55vh]">
+          <div className="overflow-y-auto max-h-[55vh] min-h-0">
             <div className="px-6 py-4 space-y-4">
               <div className="space-y-1.5">
                 <Label
@@ -305,6 +338,19 @@ export function ModalEditarDadosPessoais({
                     <span className="text-[11px] text-[#8C6527] font-medium">{cepFeedback}</span>
                   )}
                 </div>
+
+                {enderecoLegado && (
+                  <div className="rounded-xl bg-[#FAF5EE] border border-[#E3C89A]/60 px-3 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#8C6527] mb-0.5">
+                      Endereço antigo (texto original)
+                    </p>
+                    <p className="text-[11px] text-[#33221C] leading-snug">{enderecoLegado}</p>
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Confira os campos abaixo — ao salvar, eles passam a valer como endereço
+                      oficial.
+                    </p>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
@@ -447,7 +493,7 @@ export function ModalEditarDadosPessoais({
                 />
               </div>
             </div>
-          </ScrollArea>
+          </div>
 
           <DialogFooter className="px-6 py-4 bg-[#FDFBF7] border-t border-[#E9E1D2]/70">
             <Button
