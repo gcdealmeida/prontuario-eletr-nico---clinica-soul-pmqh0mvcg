@@ -66,6 +66,7 @@ import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck, ClipboardList } from 'lucide-react'
 import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
 import { ModalEditarCadastroInicial } from '@/components/ModalEditarCadastroInicial'
+import { ModalEditarDadosPessoais } from '@/components/ModalEditarDadosPessoais'
 import { ModalVerAnamneseInicial } from '@/components/ModalVerAnamneseInicial'
 
 import { EvaBadge } from '@/components/ReguaEva'
@@ -168,8 +169,8 @@ export default function PacienteDetalhe() {
   const { isAdmin } = useAuth()
   const [mergeModalOpen, setMergeModalOpen] = useState(false)
   const [perfilModalOpen, setPerfilModalOpen] = useState(false)
-  const [perfilEdicaoModalOpen, setPerfilEdicaoModalOpen] = useState(false)
   const [edicaoCadastroInicialOpen, setEdicaoCadastroInicialOpen] = useState(false)
+  const [edicaoDadosPessoaisOpen, setEdicaoDadosPessoaisOpen] = useState(false)
   const [verAnamneseInicialOpen, setVerAnamneseInicialOpen] = useState(false)
   const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
   const [timeline, setTimeline] = useState<TimelineRecord[]>([])
@@ -285,15 +286,11 @@ export default function PacienteDetalhe() {
   // pede confirmação antes de abrir o formulário de edição.
   const abrirPerfil = () => setPerfilModalOpen(true)
 
+  // Botão "Editar Dados" do perfil: abre a janela rápida de dados pessoais
+  // ali mesmo (navegar para ?secao=dados permanece disponível pela régua).
   const abrirEdicaoPerfil = () => {
-    if (dadosPessoaisSujos) {
-      setAbaPendente('dados')
-      setPerfilModalOpen(false)
-      return
-    }
     setPerfilModalOpen(false)
-    setPerfilEdicaoModalOpen(true)
-    trocarSecaoPrincipal('dados')
+    setEdicaoDadosPessoaisOpen(true)
   }
 
   // Botão EDITAR: abre a janela rápida do formulário de cadastro inicial
@@ -323,6 +320,9 @@ export default function PacienteDetalhe() {
     sincronizarEstadosDePaciente(atualizado)
     dadosIniciaisRef.current = montarSnapshotDadosPessoais(atualizado)
   }
+
+  // Mesmo fluxo de atualização ao salvar a janela rápida de dados pessoais.
+  const aoSalvarDadosPessoais = aoSalvarCadastroInicial
 
   const sincronizarEstadosDePaciente = (p: PacienteRecord) => {
     setEditNome(p.nome || '')
@@ -1922,6 +1922,16 @@ export default function PacienteDetalhe() {
           onOpenChange={setEdicaoCadastroInicialOpen}
           paciente={paciente}
           onSaved={aoSalvarCadastroInicial}
+        />
+      )}
+
+      {/* Janela rápida de edição dos dados pessoais (botão "Editar Dados" do perfil) */}
+      {paciente && (
+        <ModalEditarDadosPessoais
+          open={edicaoDadosPessoaisOpen}
+          onOpenChange={setEdicaoDadosPessoaisOpen}
+          paciente={paciente}
+          onSaved={aoSalvarDadosPessoais}
         />
       )}
 
