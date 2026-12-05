@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Opcional: chamado após a conexão ser estabelecida (ex.: recarregar dados). */
+  /** Called after a successful connect() — lets the page refresh in place. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)

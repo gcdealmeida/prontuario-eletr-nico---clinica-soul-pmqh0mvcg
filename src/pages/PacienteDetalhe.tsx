@@ -66,7 +66,6 @@ import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck, ClipboardList } from 'lucide-react'
 import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
 import { ModalEditarDados } from '@/components/editarDados/ModalEditarDados'
-import { ModalVerAnamneseInicial } from '@/components/ModalVerAnamneseInicial'
 
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
@@ -169,7 +168,6 @@ export default function PacienteDetalhe() {
   const [mergeModalOpen, setMergeModalOpen] = useState(false)
   const [perfilModalOpen, setPerfilModalOpen] = useState(false)
   const [edicaoDadosOpen, setEdicaoDadosOpen] = useState(false)
-  const [verAnamneseInicialOpen, setVerAnamneseInicialOpen] = useState(false)
   const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
   const [timeline, setTimeline] = useState<TimelineRecord[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
@@ -293,16 +291,6 @@ export default function PacienteDetalhe() {
       return
     }
     setPerfilModalOpen(false)
-    setEdicaoDadosOpen(true)
-  }
-
-  // Botão "Respostas da Anamnese Inicial": abre o modal de leitura
-  // (o quadro antigo foi removido da página).
-  const abrirVerAnamneseInicial = () => setVerAnamneseInicialOpen(true)
-
-  // Dentro do modal de leitura: fechar a leitura e abrir a edição (janela única).
-  const editarAnamneseDoModal = () => {
-    setVerAnamneseInicialOpen(false)
     setEdicaoDadosOpen(true)
   }
 
@@ -909,28 +897,6 @@ export default function PacienteDetalhe() {
                 </Button>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Botão: Respostas da Anamnese Inicial / Formulário de Cadastro
-            (o quadro foi movido para o modal ModalVerAnamneseInicial) */}
-        {(paciente.motivo_procura ||
-          paciente.origem_como_chegou ||
-          paciente.queixa_dor_onde ||
-          paciente.atividade_fisica ||
-          paciente.ficha_pre_cadastro ||
-          paciente.status === 'Pré-cadastro') && (
-          <div className="mt-6">
-            <Button
-              type="button"
-              onClick={abrirVerAnamneseInicial}
-              className="bg-[#FAF5EE] hover:bg-[#F3EAD9] text-[#33221C] font-bold text-xs h-10 px-4 rounded-xl border border-[#E3C89A]/70 shadow-2xs flex items-center gap-2"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#C9A46A] text-white font-bold text-xs">
-                ✓
-              </span>
-              Respostas da Anamnese Inicial / Formulário de Cadastro
-            </Button>
           </div>
         )}
       </div>
@@ -1910,16 +1876,6 @@ export default function PacienteDetalhe() {
           onOpenChange={setEdicaoDadosOpen}
           paciente={paciente}
           onSaved={aoSalvarCadastroInicial}
-        />
-      )}
-
-      {/* Modal: Respostas da Anamnese Inicial / Formulário de Cadastro (leitura) */}
-      {paciente && (
-        <ModalVerAnamneseInicial
-          open={verAnamneseInicialOpen}
-          onOpenChange={setVerAnamneseInicialOpen}
-          paciente={paciente}
-          onEditar={editarAnamneseDoModal}
         />
       )}
     </div>
