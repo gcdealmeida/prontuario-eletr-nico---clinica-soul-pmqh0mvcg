@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { Pencil as PencilIcon } from 'lucide-react'
 import {
   ArrowLeft,
   Calendar,
@@ -56,12 +57,15 @@ import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { ModalImportarAvaliacaoPlanilha } from '@/components/ModalImportarAvaliacaoPlanilha'
 import { ModalMesclarPacientes } from '@/components/ModalMesclarPacientes'
 import { ModalAlertaSaida } from '@/components/ModalAlertaSaida'
+import { History } from 'lucide-react'
 import { useNavigationBlocker } from '@/hooks/use-navigation-blocker'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 import { useAuth } from '@/contexts/AuthContext'
 import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck } from 'lucide-react'
+import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
+
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
 import { SecaoEvolucoes } from '@/components/SecaoEvolucoes'
@@ -138,12 +142,21 @@ export default function PacienteDetalhe() {
   const navigate = useNavigate()
   const { toast } = useToast()
 
-  const initialTab = searchParams.get('tab') || 'timeline'
-  const [activeTab, setActiveTab] = useState<string>(initialTab)
+  const initialTab = searchParams.get('tab') || 'programas'
+  const [activeTab, setActiveTab] = useState<string>(
+    initialTab === 'timeline' || initialTab === 'evolucoes' ? 'programas' : initialTab,
+  )
 
   const [loading, setLoading] = useState(true)
   const { isAdmin } = useAuth()
   const [mergeModalOpen, setMergeModalOpen] = useState(false)
+  const [perfilModalOpen, setPerfilModalOpen] = useState(false)
+  const [perfilEdicaoModalOpen, setPerfilEdicaoModalOpen] = useState(false)
+  const [trocarAbaPendente, setTrocarAbaPendente] = useState<string | null>(null)
+  const initialSecao = searchParams.get('secao')
+  const [secaoPrincipal, setSecaoPrincipal] = useState<'timeline' | 'evolucoes'>(
+    initialSecao === 'evolucoes' ? 'evolucoes' : 'timeline',
+  )
   const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
   const [timeline, setTimeline] = useState<TimelineRecord[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
@@ -252,6 +265,31 @@ export default function PacienteDetalhe() {
     setSearchParams(newParams, { replace: true })
   }
 
+  const trocarSecaoPrincipal = (val: 'timeline' | 'evolucoes') => {
+    setSecaoPrincipal(val)
+    const newParams = new URLSearchParams(searchParams)
+    newParams.set('secao', val)
+    newParams.delete('tab')
+    setSearchParams(newParams, { replace: true })
+  }
+
+  // Abre o modal de perfil do paciente via clic no nome (visualização apenas leitura).
+  // Passo opcional de edição: se dados pessoais foram alterados sem salvar,
+  // pede confirmação antes de abrir o formulário de edição.
+  const abrirPerfil = () => setPerfilModalOpen(true)
+
+  const abrirEdicaoPerfil = () => {
+    if (dadosPessoaisSujos) {
+      setTrocarAbaPendente('dados')
+      setPerfilModalOpen(false)
+      return
+    }
+    setPerfilModalOpen(false)
+    setActiveTab('dados')
+    setPerfilEdicaoModalOpen(true)
+    trocarAba('dados')
+  }
+
   const sincronizarEstadosDePaciente = (p: PacienteRecord) => {
     setEditNome(p.nome || '')
     setEditCpf(p.cpf || '')
@@ -334,14 +372,16 @@ export default function PacienteDetalhe() {
     loadData()
   }, [id])
 
-  // Sincroniza a aba quando a URL muda (ex: ?tab=evolucoes ou ?tab=avaliacoes)
+  // Sincroniza a aba quando a URL muda (ex: ?tab=avaliacoes ou ?tab=dados).
+  // Timeline/Evoluções não fazem mais parte do Tabs — vivem na régua principal.
   useEffect(() => {
     const tabParam = searchParams.get('tab')
-    if (
-      tabParam &&
-      ['timeline', 'evolucoes', 'programas', 'avaliacoes', 'dados'].includes(tabParam)
-    ) {
+    if (tabParam && ['programas', 'avaliacoes', 'dados'].includes(tabParam)) {
       setActiveTab(tabParam)
+      return
+    }
+    if (tabParam === 'timeline' || tabParam === 'evolucoes') {
+      setSecaoPrincipal(tabParam)
     }
   }, [searchParams])
 
@@ -584,9 +624,6 @@ export default function PacienteDetalhe() {
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-                  {paciente.nome}
-                </h1>
                 <Badge
                   variant="outline"
                   className={
@@ -600,6 +637,22 @@ export default function PacienteDetalhe() {
                   {paciente.status === 'Pré-cadastro' ? '⚡ Pré-cadastro' : paciente.status}
                 </Badge>
               </div>
+
+              <button
+                type="button"
+                onClick={abrirPerfil}
+                className="group/nome inline-flex max-w-full items-center gap-1.5 rounded-xl px-2 -mx-2 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A46A] focus-visible:ring-offset-2"
+                title="Abrir perfil do paciente"
+              >
+                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight group-hover/nome:underline group-hover/nome:decoration-[#C9A46A] group-hover/nome:decoration-2 group-hover/nome:underline-offset-4 group-hover/nome:text-[#8C6527] transition-colors">
+                  {paciente.nome}
+                </h1>
+                <PencilIcon
+                  className="h-4 w-4 shrink-0 text-[#C9A46A] opacity-0 transition-opacity group-hover/nome:opacity-100"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">(abre o perfil de {paciente.nome})</span>
+              </button>
 
               {/* Patient meta */}
               <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-gray-600">
@@ -908,7 +961,170 @@ export default function PacienteDetalhe() {
         )}
       </div>
 
-      {/* Tabs */}
+      {/* Régua de navegação principal: Timeline / Evoluções — posicionada
+          logo abaixo dos botões de ação e ANTES da Anamnese Inicial */}
+      <div
+        className="mt-6 bg-white rounded-2xl p-1.5 border border-[#E3C89A]/60 shadow-xs inline-flex flex-wrap items-center gap-1"
+        role="group"
+        aria-label="Seção do prontuário"
+      >
+        <button
+          type="button"
+          aria-pressed={secaoPrincipal === 'timeline'}
+          onClick={() => trocarSecaoPrincipal('timeline')}
+          className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-4 text-xs sm:text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A46A] focus-visible:ring-offset-2 ${
+            secaoPrincipal === 'timeline'
+              ? 'bg-[#1E2530] text-white shadow-xs'
+              : 'text-[#5C4033] hover:bg-[#F3EAD9]'
+          }`}
+        >
+          <History className="h-3.5 w-3.5" />
+          Timeline
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+              secaoPrincipal === 'timeline'
+                ? 'bg-white/20 text-white'
+                : 'bg-[#F0E3CC] text-[#8C6527]'
+            }`}
+          >
+            {timeline.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={secaoPrincipal === 'evolucoes'}
+          onClick={() => trocarSecaoPrincipal('evolucoes')}
+          className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-4 text-xs sm:text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A46A] focus-visible:ring-offset-2 ${
+            secaoPrincipal === 'evolucoes'
+              ? 'bg-[#1E2530] text-white shadow-xs'
+              : 'text-[#5C4033] hover:bg-[#F3EAD9]'
+          }`}
+        >
+          <Activity className="h-3.5 w-3.5" />
+          Evoluções
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+              secaoPrincipal === 'evolucoes'
+                ? 'bg-white/20 text-white'
+                : 'bg-[#F0E3CC] text-[#8C6527]'
+            }`}
+          >
+            {evolucoesPaciente.length}
+          </span>
+        </button>
+      </div>
+
+      {/* Conteúdo da régua principal */}
+      {secaoPrincipal === 'timeline' && (
+        <div className="mt-4 bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
+          <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Histórico do Paciente</h2>
+              <p className="text-xs text-gray-400">
+                Visualização unificada de consultas, avaliações multidisciplinares e notas.
+              </p>
+            </div>
+          </div>
+
+          {timeline.length === 0 ? (
+            <div className="text-center py-12 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+              <Clock className="h-8 w-8 text-gray-300 mx-auto mb-2" />
+              <p className="text-sm font-medium text-gray-600">
+                Nenhum evento registrado na timeline.
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                Ao agendar uma consulta ou concluir uma avaliação, o registro aparecerá aqui.
+              </p>
+            </div>
+          ) : (
+            <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 sm:before:left-4 before:top-3 before:bottom-3 before:w-0.5 before:bg-gray-200">
+              {timeline.map((item, index) => {
+                const esp = item.especialidade || 'Fisioterapia'
+                const colorConfig = ESPECIALIDADE_COLORS[esp] || ESPECIALIDADE_COLORS.Fisioterapia
+                const isExpanded = !!expandedNodes[item.id]
+
+                return (
+                  <div
+                    key={item.id}
+                    className="relative group transition-all"
+                    style={{ animationDelay: `${index * 80}ms` }}
+                  >
+                    {/* Timeline Dot with specialty color */}
+                    <span
+                      className="absolute -left-6 sm:-left-8 top-1.5 h-6 w-6 rounded-full border-4 border-white shadow-sm flex items-center justify-center"
+                      style={{ backgroundColor: colorConfig.hex }}
+                    />
+
+                    <div
+                      onClick={() => toggleNode(item.id)}
+                      className="bg-gray-50/60 hover:bg-gray-50 border border-gray-100 hover:border-gray-200 rounded-2xl p-4 transition-all cursor-pointer"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {item.especialidade && (
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${colorConfig.badge}`}
+                            >
+                              {item.especialidade}
+                            </span>
+                          )}
+                          <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                            {item.tipo}
+                          </span>
+                          <span className="text-xs text-gray-400">•</span>
+                          <span className="text-xs text-gray-500 font-medium">
+                            {formatDataHoraPTBR(item.data_evento)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 text-xs text-gray-400">
+                          <span>{isExpanded ? 'Recolher' : 'Ver detalhes'}</span>
+                          {isExpanded ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </div>
+                      </div>
+
+                      <h3 className="text-sm font-bold text-gray-900 mt-2">{item.titulo}</h3>
+
+                      {/* Excerpt */}
+                      {!isExpanded && item.conteudo && (
+                        <p className="text-xs text-gray-600 mt-1 line-clamp-2">{item.conteudo}</p>
+                      )}
+
+                      {/* Expanded full content */}
+                      {isExpanded && item.conteudo && (
+                        <div className="mt-3 pt-3 border-t border-gray-200/60 text-xs sm:text-sm text-gray-700 whitespace-pre-wrap leading-relaxed animate-in fade-in duration-200 bg-white p-3.5 rounded-xl border border-gray-100">
+                          {item.conteudo}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {secaoPrincipal === 'evolucoes' && (
+        <div className="mt-4">
+          <SecaoEvolucoes
+            pacienteId={paciente.id}
+            avaliacaoId=""
+            especialidade={
+              avaliacoes.fisio[0]?.especialidade ||
+              avaliacoes.personal[0]?.especialidade ||
+              'Fisioterapia'
+            }
+            pacienteNome={paciente.nome}
+          />
+        </div>
+      )}
+
+      {/* Tabs restantes do prontuário (Programas, Avaliações e Dados Pessoais) */}
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
@@ -920,21 +1136,9 @@ export default function PacienteDetalhe() {
           }
           trocarAba(val)
         }}
-        className="w-full"
+        className="w-full mt-6"
       >
         <TabsList className="bg-white border border-gray-200 rounded-2xl p-1 h-12 shadow-xs">
-          <TabsTrigger
-            value="timeline"
-            className="rounded-xl text-xs sm:text-sm font-semibold data-[state=checked]:bg-[#1E2530] data-[state=checked]:text-white transition-all h-10 px-4"
-          >
-            Timeline Cronológica ({timeline.length})
-          </TabsTrigger>
-          <TabsTrigger
-            value="evolucoes"
-            className="rounded-xl text-xs sm:text-sm font-semibold data-[state=checked]:bg-[#1E2530] data-[state=checked]:text-white transition-all h-10 px-4"
-          >
-            Evoluções ({evolucoesPaciente.length})
-          </TabsTrigger>
           <TabsTrigger
             value="programas"
             className="rounded-xl text-xs sm:text-sm font-semibold data-[state=checked]:bg-[#1E2530] data-[state=checked]:text-white transition-all h-10 px-4"
@@ -959,115 +1163,6 @@ export default function PacienteDetalhe() {
             Dados Pessoais
           </TabsTrigger>
         </TabsList>
-
-        {/* TAB 1: TIMELINE */}
-        <TabsContent value="timeline" className="pt-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Histórico do Paciente</h3>
-                <p className="text-xs text-gray-400">
-                  Visualização unificada de consultas, avaliações multidisciplinares e notas.
-                </p>
-              </div>
-            </div>
-
-            {timeline.length === 0 ? (
-              <div className="text-center py-12 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
-                <Clock className="h-8 w-8 text-gray-300 mx-auto mb-2" />
-                <p className="text-sm font-medium text-gray-600">
-                  Nenhum evento registrado na timeline.
-                </p>
-                <p className="text-xs text-gray-400 mt-1">
-                  Ao agendar uma consulta ou concluir uma avaliação, o registro aparecerá aqui.
-                </p>
-              </div>
-            ) : (
-              <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 sm:before:left-4 before:top-3 before:bottom-3 before:w-0.5 before:bg-gray-200">
-                {timeline.map((item, index) => {
-                  const esp = item.especialidade || 'Fisioterapia'
-                  const colorConfig = ESPECIALIDADE_COLORS[esp] || ESPECIALIDADE_COLORS.Fisioterapia
-                  const isExpanded = !!expandedNodes[item.id]
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="relative group transition-all"
-                      style={{ animationDelay: `${index * 80}ms` }}
-                    >
-                      {/* Timeline Dot with specialty color */}
-                      <span
-                        className="absolute -left-6 sm:-left-8 top-1.5 h-6 w-6 rounded-full border-4 border-white shadow-sm flex items-center justify-center"
-                        style={{ backgroundColor: colorConfig.hex }}
-                      />
-
-                      <div
-                        onClick={() => toggleNode(item.id)}
-                        className="bg-gray-50/60 hover:bg-gray-50 border border-gray-100 hover:border-gray-200 rounded-2xl p-4 transition-all cursor-pointer"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            {item.especialidade && (
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${colorConfig.badge}`}
-                              >
-                                {item.especialidade}
-                              </span>
-                            )}
-                            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                              {item.tipo}
-                            </span>
-                            <span className="text-xs text-gray-400">•</span>
-                            <span className="text-xs text-gray-500 font-medium">
-                              {formatDataHoraPTBR(item.data_evento)}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1 text-xs text-gray-400">
-                            <span>{isExpanded ? 'Recolher' : 'Ver detalhes'}</span>
-                            {isExpanded ? (
-                              <ChevronUp className="h-4 w-4" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4" />
-                            )}
-                          </div>
-                        </div>
-
-                        <h4 className="text-sm font-bold text-gray-900 mt-2">{item.titulo}</h4>
-
-                        {/* Excerpt */}
-                        {!isExpanded && item.conteudo && (
-                          <p className="text-xs text-gray-600 mt-1 line-clamp-2">{item.conteudo}</p>
-                        )}
-
-                        {/* Expanded full content */}
-                        {isExpanded && item.conteudo && (
-                          <div className="mt-3 pt-3 border-t border-gray-200/60 text-xs sm:text-sm text-gray-700 whitespace-pre-wrap leading-relaxed animate-in fade-in duration-200 bg-white p-3.5 rounded-xl border border-gray-100">
-                            {item.conteudo}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </TabsContent>
-
-        {/* TAB: EVOLUÇÕES DO PACIENTE */}
-        <TabsContent value="evolucoes" className="pt-4">
-          <SecaoEvolucoes
-            pacienteId={paciente.id}
-            avaliacaoId=""
-            especialidade={
-              avaliacoes.fisio[0]?.especialidade ||
-              avaliacoes.personal[0]?.especialidade ||
-              'Fisioterapia'
-            }
-            pacienteNome={paciente.nome}
-          />
-        </TabsContent>
 
         {/* TAB: PROGRAMAS DE EXERCÍCIOS */}
         <TabsContent value="programas" className="pt-4">
@@ -1901,6 +1996,16 @@ export default function PacienteDetalhe() {
               navigate(`/pacientes/${res.target_paciente_id}`)
             }
           }}
+        />
+      )}
+
+      {/* Modal Perfil do Paciente (aberto ao clicar no nome) */}
+      {paciente && (
+        <ModalPerfilPaciente
+          open={perfilModalOpen}
+          onOpenChange={setPerfilModalOpen}
+          paciente={paciente}
+          onEditar={abrirEdicaoPerfil}
         />
       )}
     </div>
