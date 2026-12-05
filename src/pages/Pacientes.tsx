@@ -53,6 +53,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useToast } from '@/hooks/use-toast'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { ModalMesclarPacientes } from '@/components/ModalMesclarPacientes'
+import { gatilhoAniversarioPosSalvar } from '@/lib/aniversariosGoogle'
 import { PacienteAcoesRapidas } from '@/components/PacienteAcoesRapidas'
 import { useAuth } from '@/contexts/AuthContext'
 import { Sparkles, GitMerge } from 'lucide-react'
@@ -308,16 +309,33 @@ export default function Pacientes() {
       }
 
       if (editingPaciente) {
-        await updatePaciente(editingPaciente.id, payload)
+        const nascimentoAntes = editingPaciente.data_nascimento?.slice(0, 10) || ''
+        const atualizado = await updatePaciente(editingPaciente.id, payload)
         toast({
           title: 'Paciente atualizado!',
           description: 'As alterações foram salvas com sucesso.',
         })
+        // Nascimento adicionado ou editado: sincroniza o aniversário no Google
+        // do usuário logado (fire-and-forget — nunca bloqueia nem falha o save).
+        if (formDataNasc && formDataNasc !== nascimentoAntes) {
+          void gatilhoAniversarioPosSalvar({
+            id: editingPaciente.id,
+            nome: formNome.trim(),
+            data_nascimento: atualizado?.data_nascimento ?? payload.data_nascimento,
+          })
+        }
       } else {
-        await createPaciente(payload)
+        const criado = await createPaciente(payload)
         toast({
           title: 'Paciente cadastrado com sucesso!',
           description: 'O novo prontuário foi criado.',
+        })
+        // Paciente novo com nascimento: aniversário entra no Google do usuário
+        // logado (fire-and-forget — nunca bloqueia nem falha o save).
+        void gatilhoAniversarioPosSalvar({
+          id: criado.id,
+          nome: criado.nome,
+          data_nascimento: criado.data_nascimento,
         })
       }
 

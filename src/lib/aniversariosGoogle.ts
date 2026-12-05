@@ -258,6 +258,32 @@ async function listarPacientesComNascimento(): Promise<PacienteAniversario[]> {
   return itens
 }
 
+/**
+ * Gatilho automático (fire-and-forget): após criar um paciente ou salvar uma
+ * data de nascimento (nova ou editada), cria/atualiza o evento anual do
+ * aniversário na agenda Google do usuário logado, SE ele tiver o Google
+ * Calendar conectado. Nunca lança e nunca bloqueia o salvamento do paciente:
+ * falha de sincronização é registrada no console para diagnóstico.
+ */
+export async function gatilhoAniversarioPosSalvar(paciente: {
+  id: string
+  nome?: string
+  data_nascimento?: string
+}): Promise<void> {
+  const nascimento = dataNascimentoIso(paciente.data_nascimento)
+  if (!nascimento) return
+  try {
+    const res = await sincronizarAniversariosGoogle([
+      { id: paciente.id, nome: paciente.nome || 'Paciente', data_nascimento: nascimento },
+    ])
+    if (res.erros.length > 0) {
+      console.warn('[Aniversarios] Falha ao sincronizar aniversário no Google:', res.erros)
+    }
+  } catch (e: unknown) {
+    console.warn('[Aniversarios] Falha ao sincronizar aniversário no Google:', e)
+  }
+}
+
 /** Erros brutos do Google viram mensagens que o usuário entende. */
 function mensagemAmigavel(erro: string | null): string {
   const t = (erro || '').toLowerCase()

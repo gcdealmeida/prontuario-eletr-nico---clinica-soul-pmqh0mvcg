@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 import { Cake, CalendarPlus, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { useToast } from '@/hooks/use-toast'
-import { getSincronizacaoAniversarios } from '@/lib/aniversariosGoogle'
+import { sincronizarAniversariosGoogle } from '@/lib/aniversariosGoogle'
 
 /**
  * Cartão de sincronização de aniversários (Parte 2): cada profissional conecta
@@ -18,19 +18,21 @@ export function CartaoAniversariosGoogle({ aoMudarConexao }: { aoMudarConexao?: 
     setSincronizando(true)
     try {
       const res = await sincronizarAniversariosGoogle()
-      if (res.sucesso) {
+      if (res.erros.length === res.total && res.total > 0) {
         toast({
-          title: 'Aniversários sincronizados',
-          description:
-            res.criados === 0
-              ? 'Todos os aniversários já estavam no seu Google Calendar — nada a criar.'
-              : `${res.criados} aniversário(s) criado(s) no seu Google Calendar.`,
+          title: 'Não foi possível sincronizar',
+          description: res.erros[0] || 'Verifique sua conexão com o Google Calendar.',
+          variant: 'destructive',
         })
       } else {
         toast({
-          title: 'Não foi possível sincronizar',
-          description: res.erro || 'Verifique sua conexão com o Google Calendar.',
-          variant: 'destructive',
+          title: 'Aniversários sincronizados',
+          description:
+            res.criados + res.atualizados === 0
+              ? 'Todos os aniversários já estavam no seu Google Calendar — nada a criar.'
+              : `${res.criados + res.atualizados} aniversário(s) criado(s)/atualizado(s) no seu Google Calendar.${
+                  res.erros.length > 0 ? ` ${res.erros.length} com falha.` : ''
+                }`,
         })
       }
     } catch (err: unknown) {
@@ -61,8 +63,7 @@ export function CartaoAniversariosGoogle({ aoMudarConexao }: { aoMudarConexao?: 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <ConnectorButton
               toolkit="googlecalendar"
-              label="Conectar meu Google Calendar"
-              connectedLabel="Google Calendar conectado"
+              name="Google Calendar"
               onConnected={() => {
                 aoMudarConexao?.()
                 void handleSincronizar()
@@ -93,7 +94,7 @@ export function CartaoAniversariosGoogle({ aoMudarConexao }: { aoMudarConexao?: 
             clínica.
           </p>
           <span className="sr-only" aria-live="polite">
-            {sincronizando ? 'Sincronizando aniversários…' : obterEstadoSincronizacao()}
+            {sincronizando ? 'Sincronizando aniversários…' : 'Pronto para sincronizar.'}
           </span>
         </div>
       </div>
