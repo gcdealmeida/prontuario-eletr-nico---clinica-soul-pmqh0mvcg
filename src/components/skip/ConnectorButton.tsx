@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado quando o toolkit fica conectado (ex.: recarregar a grade da agenda). */
+  /** Optional callback fired after the toolkit connects successfully. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -77,7 +77,6 @@ export function ConnectorButton({
         setStatus('not_connected')
       } else {
         await connect(toolkit)
-        setStatus('connected')
         onConnected?.()
       }
     } catch (e: unknown) {

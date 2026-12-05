@@ -52,6 +52,54 @@ routerAdd(
       const existingCollection = (body.collection_name || '').trim()
       const existingRecordId = (body.record_id || avaliacaoId || evolucaoId || '').trim()
 
+      // ----------------------------------------------------------------
+      // Guarda de acesso (segurança): leitura de arquivo JÁ PERSISTIDO.
+      //
+      // 1. Tabela permitida: apenas as coleções de avaliações e evoluções.
+      // 2. Vínculo: o registro tem que pertencer a um paciente acessível ao
+      //    usuário autenticado — mesmo critério das regras de leitura das
+      //    coleções (migration 0064): ADM/Secretária (ou e-mails master) tudo;
+      //    autor do registro; ou vínculo ativo em vinculos_pacientes
+      //    (profissional_id = usuário autenticado, paciente_id = do registro).
+      // Sem isso, quem chama a rota poderia ler o arquivo de QUALQUER paciente
+      // informando tabela e id arbitrários.
+      // ----------------------------------------------------------------
+      const TABELAS_ARQUIVO_PERMITIDAS = new Map([
+        ['avaliacoes_fisioterapia', 'user_id'],
+        ['avaliacoes_personal', 'user_id'],
+        ['avaliacoes_nutricao', 'user_id'],
+        ['avaliacoes_medico', 'user_id'],
+        ['evolucoes', 'assinado_por_user_id'],
+      ])
+      const PERFIS_ACESSO_TOTAL = ['adm', 'admin', 'secretaria']
+      const EMAILS_ACESSO_TOTAL = ['gcdealmeida@gmail.com', 'guivemax@hotmail.com']
+
+      const usuarioTemAcessoTotal = () =>
+        PERFIS_ACESSO_TOTAL.includes(auth.getString('role')) ||
+        EMAILS_ACESSO_TOTAL.includes(userEmail)
+
+      const temVinculoPaciente = (pacienteAlvoId) => {
+        const pid = (pacienteAlvoId || '').trim()
+        if (!pid) return false
+        try {
+          const vinculos = $app.findRecordsByFilter(
+            'vinculos_pacientes',
+            'profissional_id = {:uid} && paciente_id = {:pid}',
+            '',
+            1,
+            0,
+            { uid: userId, pid: pid },
+          )
+          return vinculos.length > 0
+        } catch (vincErr) {
+          console.log('[anexos-ia] Erro ao checar vínculo paciente-profissional:', vincErr)
+          return false
+        }
+      }
+
+      const acessoRegistroPermitido = (autorId, pacienteAlvoId) =>
+        usuarioTemAcessoTotal() || (autorId || '') === userId || temVinculoPaciente(pacienteAlvoId)
+
       // Data URL único (campo antigo) OU array de data URLs por página (novo)
       const rawBase64 = (body.arquivo_base64 || '').trim()
       let paginasBase64 = []
@@ -154,8 +202,36 @@ routerAdd(
         // Arquivo já persistido em um registro da avaliação/evolução
         fileName = existingFilename
         fileExt = (fileName.split('.').pop() || '').toLowerCase()
+        // SEGURANÇA: apenas coleções de avaliações/evoluções podem ser lidas,
+        // e o registro tem que pertencer a um paciente acessível ao usuário
+        // autenticado (mesmo critério das regras de leitura — migration 0064).
+        const campoAutor = TABELAS_ARQUIVO_PERMITIDAS.get(existingCollection)
+        if (!campoAutor) {
+          return e.json(403, {
+            error: 'Acesso negado: coleção de arquivo não permitida.',
+            motivo: 'colecao_nao_permitida',
+          })
+        }
         try {
           const rec = $app.findRecordById(existingCollection, existingRecordId)
+          const registroAcessivel = acessoRegistroPermitido(
+            rec.getString(campoAutor) || '',
+            rec.getString('paciente_id') || '',
+          )
+          if (!registroAcessivel) {
+            console.log(
+              '[anexos-ia] Acesso negado: usuário ' +
+                userEmail +
+                ' sem acesso ao registro ' +
+                existingRecordId +
+                ' de ' +
+                existingCollection,
+            )
+            return e.json(403, {
+              error: 'Acesso negado: este registro pertence a um paciente sem vínculo com você.',
+              motivo: 'acesso_negado',
+            })
+          }
           const fieldCandidates = ['anexos_exames', 'anexos_dinamometro', 'anexos_postura']
           for (let f = 0; f < fieldCandidates.length; f++) {
             if (rec.collection().fields.getByName(fieldCandidates[f])) {
@@ -225,6 +301,24 @@ routerAdd(
           }
         }
         if (anexoRec) {
+          // SEGURANÇA: o anexo (campo FILE de avaliacao_anexos) também só pode
+          // ser lido se o paciente do anexo for acessível ao usuário autenticado.
+          const anexoAcessivel = acessoRegistroPermitido(
+            anexoRec.getString('user_id') || '',
+            anexoRec.getString('paciente_id') || '',
+          )
+          if (!anexoAcessivel) {
+            console.log(
+              '[anexos-ia] Acesso negado ao anexo ' +
+                (anexoRec.getString('id') || '') +
+                ' para o usuário ' +
+                userEmail,
+            )
+            return e.json(403, {
+              error: 'Acesso negado: este anexo pertence a um paciente sem vínculo com você.',
+              motivo: 'acesso_negado',
+            })
+          }
           const idAnexo = anexoRec.getString('id') || ''
           const nomeRec = anexoRec.getString('nome') || ''
           if (nomeRec) {
