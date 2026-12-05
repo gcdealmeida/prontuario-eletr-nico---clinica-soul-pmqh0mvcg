@@ -66,6 +66,7 @@ import { ativarCadastroPaciente } from '@/services/pacientes'
 import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck, ClipboardList } from 'lucide-react'
 import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
 import { ModalEditarCadastroInicial } from '@/components/ModalEditarCadastroInicial'
+import { ModalVerAnamneseInicial } from '@/components/ModalVerAnamneseInicial'
 
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
@@ -169,6 +170,7 @@ export default function PacienteDetalhe() {
   const [perfilModalOpen, setPerfilModalOpen] = useState(false)
   const [perfilEdicaoModalOpen, setPerfilEdicaoModalOpen] = useState(false)
   const [edicaoCadastroInicialOpen, setEdicaoCadastroInicialOpen] = useState(false)
+  const [verAnamneseInicialOpen, setVerAnamneseInicialOpen] = useState(false)
   const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
   const [timeline, setTimeline] = useState<TimelineRecord[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
@@ -303,6 +305,16 @@ export default function PacienteDetalhe() {
       return
     }
     setPerfilModalOpen(false)
+    setEdicaoCadastroInicialOpen(true)
+  }
+
+  // Botão "Respostas da Anamnese Inicial": abre o modal de leitura
+  // (o quadro antigo foi removido da página).
+  const abrirVerAnamneseInicial = () => setVerAnamneseInicialOpen(true)
+
+  // Dentro do modal de leitura: fechar a leitura e abrir a edição.
+  const editarAnamneseDoModal = () => {
+    setVerAnamneseInicialOpen(false)
     setEdicaoCadastroInicialOpen(true)
   }
 
@@ -911,130 +923,25 @@ export default function PacienteDetalhe() {
           </div>
         )}
 
-        {/* Banner de Pré-Cadastro / Respostas da Anamnese Inicial */}
+        {/* Botão: Respostas da Anamnese Inicial / Formulário de Cadastro
+            (o quadro foi movido para o modal ModalVerAnamneseInicial) */}
         {(paciente.motivo_procura ||
           paciente.origem_como_chegou ||
           paciente.queixa_dor_onde ||
           paciente.atividade_fisica ||
           paciente.ficha_pre_cadastro ||
           paciente.status === 'Pré-cadastro') && (
-          <div className="mt-6 p-4 rounded-2xl bg-[#FAF5EE] border border-[#E3C89A]/70 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#C9A46A] text-white font-bold text-xs">
-                  ✓
-                </span>
-                <h4 className="font-bold text-sm text-[#33221C]">
-                  Respostas da Anamnese Inicial / Formulário de Cadastro
-                </h4>
-                {paciente.origem_como_chegou && (
-                  <Badge
-                    variant="outline"
-                    className="text-[11px] bg-white border-[#C9A46A]/50 text-[#8C6527]"
-                  >
-                    Origem: {paciente.origem_como_chegou}
-                  </Badge>
-                )}
-                {paciente.genero && (
-                  <Badge
-                    variant="outline"
-                    className="text-[11px] bg-white border-gray-200 text-gray-700"
-                  >
-                    {paciente.genero}
-                  </Badge>
-                )}
-              </div>
-              <Button
-                size="sm"
-                onClick={async () => {
-                  try {
-                    const { getRascunhoAbertoPorPaciente } = await import('@/services/avaliacoes')
-                    const rascunho = await getRascunhoAbertoPorPaciente('Fisioterapia', paciente.id)
-                    if (rascunho?.id) {
-                      navigate(
-                        `/prontuarios/novo?paciente=${paciente.id}&especialidade=Fisioterapia&edit=${rascunho.id}`,
-                      )
-                      return
-                    }
-                  } catch {
-                    /* intentionally ignored */
-                  }
-                  navigate(`/prontuarios/novo?paciente=${paciente.id}&especialidade=Fisioterapia`)
-                }}
-                className="bg-[#C9A46A] hover:bg-[#B88E52] text-[#33221C] font-bold text-xs h-8 px-3 rounded-xl shadow-2xs self-start sm:self-auto"
-              >
-                Abrir Prontuário com estes Dados →
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-[#5C4033] pt-1">
-              {paciente.motivo_procura && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Motivo / Queixa Principal:</span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.motivo_procura}</p>
-                </div>
-              )}
-              {(paciente.queixa_dor_onde || paciente.limitacoes_incomodo) && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Local da Dor / Limitações:</span>
-                  <p className="text-gray-700 leading-relaxed">
-                    {paciente.queixa_dor_onde || paciente.limitacoes_incomodo}
-                  </p>
-                </div>
-              )}
-              {paciente.atividade_fisica && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">
-                    Atividade Física Praticada:
-                  </span>
-                  <p className="text-gray-700 leading-relaxed">
-                    {paciente.atividade_fisica}
-                    {paciente.frequencia_semanal ? ` (${paciente.frequencia_semanal})` : ''}
-                    {paciente.duracao_treino ? ` - ${paciente.duracao_treino}` : ''}
-                  </p>
-                </div>
-              )}
-              {paciente.controle_alimentar && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">
-                    Controle Alimentar / Dieta:
-                  </span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.controle_alimentar}</p>
-                </div>
-              )}
-              {paciente.quem_indicou && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Indicado por:</span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.quem_indicou}</p>
-                </div>
-              )}
-              {paciente.observacoes_formulario && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Observações do Paciente:</span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.observacoes_formulario}</p>
-                </div>
-              )}
-              {paciente.tratamentos_anteriores && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Tratamentos Anteriores:</span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.tratamentos_anteriores}</p>
-                </div>
-              )}
-              {paciente.resultado_esperado && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">Resultado Esperado:</span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.resultado_esperado}</p>
-                </div>
-              )}
-              {paciente.diagnostico_medico && (
-                <div className="p-3 rounded-xl bg-white/90 border border-[#E9E1D2]/80 space-y-1">
-                  <span className="font-bold text-[#8C6527] block">
-                    Diagnóstico Médico Informado:
-                  </span>
-                  <p className="text-gray-700 leading-relaxed">{paciente.diagnostico_medico}</p>
-                </div>
-              )}
-            </div>
+          <div className="mt-6">
+            <Button
+              type="button"
+              onClick={abrirVerAnamneseInicial}
+              className="bg-[#FAF5EE] hover:bg-[#F3EAD9] text-[#33221C] font-bold text-xs h-10 px-4 rounded-xl border border-[#E3C89A]/70 shadow-2xs flex items-center gap-2"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#C9A46A] text-white font-bold text-xs">
+                ✓
+              </span>
+              Respostas da Anamnese Inicial / Formulário de Cadastro
+            </Button>
           </div>
         )}
       </div>
@@ -2015,6 +1922,16 @@ export default function PacienteDetalhe() {
           onOpenChange={setEdicaoCadastroInicialOpen}
           paciente={paciente}
           onSaved={aoSalvarCadastroInicial}
+        />
+      )}
+
+      {/* Modal: Respostas da Anamnese Inicial / Formulário de Cadastro (leitura) */}
+      {paciente && (
+        <ModalVerAnamneseInicial
+          open={verAnamneseInicialOpen}
+          onOpenChange={setVerAnamneseInicialOpen}
+          paciente={paciente}
+          onEditar={editarAnamneseDoModal}
         />
       )}
     </div>

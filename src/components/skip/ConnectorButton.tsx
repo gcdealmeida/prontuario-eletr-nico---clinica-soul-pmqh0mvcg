@@ -20,6 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Opcional: chamado quando a conexão é estabelecida com sucesso. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
