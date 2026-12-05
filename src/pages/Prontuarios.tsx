@@ -16,6 +16,10 @@ import {
   Stethoscope,
   Lock,
   X,
+  Wrench,
+  FileSpreadsheet,
+  GitMerge,
+  Link as LinkIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,16 +28,30 @@ import { getAllAvaliacoes } from '@/services/avaliacoes'
 import { ESPECIALIDADE_COLORS, formatDataPTBR } from '@/lib/constants'
 import type { Especialidade } from '@/types/database'
 import { PacienteAcoesRapidas } from '@/components/PacienteAcoesRapidas'
+import { ModalLinkPreCadastro } from '@/components/ModalLinkPreCadastro'
+import { ModalImportarPacientes } from '@/components/ModalImportarPacientes'
+import { ModalImportarAvaliacaoPlanilha } from '@/components/ModalImportarAvaliacaoPlanilha'
+import { ModalMesclarPacientes } from '@/components/ModalMesclarPacientes'
 import { useAuth } from '@/contexts/AuthContext'
 
 export default function Prontuarios() {
   const navigate = useNavigate()
-  const { isProfissional } = useAuth()
+  const { isProfissional, isAdmin } = useAuth()
   const [searchParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [avaliacoes, setAvaliacoes] = useState<any[]>([])
   const [selectedEspecialidade, setSelectedEspecialidade] = useState<string>('Todos')
   const [search, setSearch] = useState(searchParams.get('busca') || '')
+
+  // Ferramentas (realocadas da tela de Pacientes)
+  const [linkPreCadastroOpen, setLinkPreCadastroOpen] = useState(false)
+  const [importModalOpen, setImportModalOpen] = useState(false)
+  const [importAvaliacaoModalOpen, setImportAvaliacaoModalOpen] = useState(false)
+  const [mergeModalOpen, setMergeModalOpen] = useState(false)
+  const [mergeInitialPacienteId, setMergeInitialPacienteId] = useState<string | undefined>(
+    undefined,
+  )
+  const [mergeInitialRole, setMergeInitialRole] = useState<'target' | 'source'>('source')
 
   const fetchAvaliacoes = async () => {
     try {
@@ -101,6 +119,65 @@ export default function Prontuarios() {
         >
           <Plus className="h-4 w-4 text-[#33221C]" />
           Nova Avaliação
+        </Button>
+      </div>
+
+      {/* Ferramentas (realocadas da tela de Pacientes) */}
+      <div className="bg-white rounded-2xl px-4 py-3 border border-[#E9E1D2] shadow-xs flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#8C6527] mr-1">
+          <Wrench className="h-3.5 w-3.5" />
+          Ferramentas:
+        </span>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setImportAvaliacaoModalOpen(true)}
+          className="rounded-xl h-9 px-3.5 text-xs font-semibold border-[#C9A46A]/80 bg-[#FAF7F1] text-[#73574A] hover:bg-[#F3EAD9] flex items-center gap-2 shadow-2xs"
+          title="Importar avaliação clínica e evoluções de Fisioterapia a partir de pasta de trabalho .xlsx"
+        >
+          <FileSpreadsheet className="h-4 w-4 text-[#8C6527]" />
+          Importar Avaliação (Planilha)
+        </Button>
+
+        {isAdmin && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setMergeInitialPacienteId(undefined)
+                setMergeInitialRole('source')
+                setMergeModalOpen(true)
+              }}
+              className="rounded-xl h-9 px-3.5 text-xs font-semibold border-purple-300/80 bg-purple-50/70 text-purple-900 hover:bg-purple-100/70 flex items-center gap-2 shadow-2xs"
+              title="Unificar histórico de dois cadastros duplicados (somente Administradores)"
+            >
+              <GitMerge className="h-4 w-4 text-purple-700" />
+              Mesclar Cadastros
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportModalOpen(true)}
+              className="rounded-xl h-9 px-3.5 text-xs font-semibold border-amber-300/80 bg-amber-50/70 text-amber-900 hover:bg-amber-100/70 flex items-center gap-2 shadow-2xs"
+              title="Importar pacientes a partir de planilha Google Forms (.xlsx / .csv)"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-amber-700" />
+              Importar Pacientes
+            </Button>
+          </>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setLinkPreCadastroOpen(true)}
+          className="rounded-xl h-9 px-3.5 text-xs font-semibold border-[#C9A46A]/60 bg-[#FAF5EE] text-[#8C6527] hover:bg-[#F3EAD9] flex items-center gap-2 shadow-2xs"
+        >
+          <LinkIcon className="h-4 w-4 text-[#8C6527]" />
+          Pré-Avaliação via Link
         </Button>
       </div>
 
@@ -286,6 +363,43 @@ export default function Prontuarios() {
             )
           })}
         </div>
+      )}
+
+      {/* Modal Link de Pré-cadastro (Ferramentas) */}
+      <ModalLinkPreCadastro open={linkPreCadastroOpen} onOpenChange={setLinkPreCadastroOpen} />
+
+      {/* Modal Importar Pacientes da Planilha (Ferramentas, Admin only) */}
+      {isAdmin && (
+        <ModalImportarPacientes
+          open={importModalOpen}
+          onOpenChange={setImportModalOpen}
+          onSuccess={() => {
+            fetchAvaliacoes()
+          }}
+        />
+      )}
+
+      {/* Modal Importar Avaliação Planilha (Ferramentas) */}
+      <ModalImportarAvaliacaoPlanilha
+        open={importAvaliacaoModalOpen}
+        onOpenChange={setImportAvaliacaoModalOpen}
+        onSuccess={(res) => {
+          fetchAvaliacoes()
+          navigate(`/pacientes/${res.pacienteId}`)
+        }}
+      />
+
+      {/* Modal Mesclar Pacientes Duplicados (Ferramentas, Admin only) */}
+      {isAdmin && (
+        <ModalMesclarPacientes
+          open={mergeModalOpen}
+          onOpenChange={setMergeModalOpen}
+          initialPacienteId={mergeInitialPacienteId}
+          initialRole={mergeInitialRole}
+          onSuccess={() => {
+            fetchAvaliacoes()
+          }}
+        />
       )}
     </div>
   )
