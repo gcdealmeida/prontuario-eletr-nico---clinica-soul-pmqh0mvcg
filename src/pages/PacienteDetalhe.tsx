@@ -23,7 +23,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { TabsContent } from '@/components/ui/tabs'
+
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -1152,837 +1152,812 @@ export default function PacienteDetalhe() {
       {/* Conteúdo das seções Programas, Avaliações e Dados Pessoais (navegação pela régua) */}
       {secaoPrincipal === 'programas' && (
         <div className="mt-4">
-          <TabsContent value="programas" className="pt-0">
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900">
-                    Programas de Acompanhamento / Periodização
-                  </h3>
-                  <p className="text-xs text-gray-400">
-                    Planejamento de treino fatiado em semanas, objetivos e mensuração de cargas.
-                  </p>
-                </div>
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Programas de Acompanhamento / Periodização
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Planejamento de treino fatiado em semanas, objetivos e mensuração de cargas.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => navigate(`/programas/novo?paciente=${paciente.id}`)}
+                className="bg-gradient-to-r from-[#C9A46A] to-[#B88E52] hover:brightness-105 text-[#33221C] font-bold text-xs rounded-xl h-8 px-3 shadow-2xs flex items-center gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Montar Novo Programa
+              </Button>
+            </div>
+
+            {programasPaciente.length === 0 ? (
+              <div className="text-center py-12 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50 space-y-2">
+                <Dumbbell className="h-8 w-8 text-gray-300 mx-auto" />
+                <p className="text-sm font-semibold text-gray-700">
+                  Nenhum programa de periodização montado para este aluno ainda.
+                </p>
+                <p className="text-xs text-gray-400 max-w-sm mx-auto">
+                  Crie um programa definindo a duração em semanas, os objetivos com tempo e a grade
+                  de treinos.
+                </p>
                 <Button
-                  size="sm"
                   onClick={() => navigate(`/programas/novo?paciente=${paciente.id}`)}
-                  className="bg-gradient-to-r from-[#C9A46A] to-[#B88E52] hover:brightness-105 text-[#33221C] font-bold text-xs rounded-xl h-8 px-3 shadow-2xs flex items-center gap-1.5"
+                  className="bg-[#C9A46A] text-[#33221C] font-bold text-xs rounded-xl h-8 px-4 mt-2"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Montar Novo Programa
+                  Criar Programa de Exercícios
                 </Button>
               </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {programasPaciente.map((prog) => {
+                  const statusCor =
+                    prog.status === 'ativo'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : prog.status === 'rascunho'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-gray-100 text-gray-700 border-gray-200'
 
-              {programasPaciente.length === 0 ? (
-                <div className="text-center py-12 border border-dashed border-gray-200 rounded-2xl bg-gray-50/50 space-y-2">
-                  <Dumbbell className="h-8 w-8 text-gray-300 mx-auto" />
-                  <p className="text-sm font-semibold text-gray-700">
-                    Nenhum programa de periodização montado para este aluno ainda.
-                  </p>
-                  <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                    Crie um programa definindo a duração em semanas, os objetivos com tempo e a
-                    grade de treinos.
-                  </p>
-                  <Button
-                    onClick={() => navigate(`/programas/novo?paciente=${paciente.id}`)}
-                    className="bg-[#C9A46A] text-[#33221C] font-bold text-xs rounded-xl h-8 px-4 mt-2"
-                  >
-                    Criar Programa de Exercícios
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {programasPaciente.map((prog) => {
-                    const statusCor =
-                      prog.status === 'ativo'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : prog.status === 'rascunho'
-                          ? 'bg-amber-50 text-amber-800 border-amber-200'
-                          : 'bg-gray-100 text-gray-700 border-gray-200'
-
-                    return (
-                      <div
-                        key={prog.id}
-                        onClick={() => navigate(`/programas/${prog.id}`)}
-                        className="p-5 rounded-2xl border border-gray-200 hover:border-[#C9A46A] bg-white hover:shadow-xs transition-all cursor-pointer space-y-3 group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusCor}`}
-                          >
-                            {prog.status}
-                          </span>
-                          <span className="text-xs text-[#8C6527] font-semibold group-hover:underline">
-                            Abrir Grade →
-                          </span>
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-bold text-gray-900 group-hover:text-[#8C6527]">
-                            {prog.nome}
-                          </h4>
-                          <p className="text-xs text-gray-500 mt-0.5">
-                            Duração: {prog.total_periodos} {prog.unidade_duracao} • Criado em{' '}
-                            {formatDataPTBR(prog.created)}
-                          </p>
-                        </div>
-
-                        {prog.observacoes && (
-                          <p className="text-[11px] text-gray-600 line-clamp-2 bg-gray-50 p-2 rounded-xl">
-                            {prog.observacoes}
-                          </p>
-                        )}
+                  return (
+                    <div
+                      key={prog.id}
+                      onClick={() => navigate(`/programas/${prog.id}`)}
+                      className="p-5 rounded-2xl border border-gray-200 hover:border-[#C9A46A] bg-white hover:shadow-xs transition-all cursor-pointer space-y-3 group"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusCor}`}
+                        >
+                          {prog.status}
+                        </span>
+                        <span className="text-xs text-[#8C6527] font-semibold group-hover:underline">
+                          Abrir Grade →
+                        </span>
                       </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </TabsContent>
+
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900 group-hover:text-[#8C6527]">
+                          {prog.nome}
+                        </h4>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Duração: {prog.total_periodos} {prog.unidade_duracao} • Criado em{' '}
+                          {formatDataPTBR(prog.created)}
+                        </p>
+                      </div>
+
+                      {prog.observacoes && (
+                        <p className="text-[11px] text-gray-600 line-clamp-2 bg-gray-50 p-2 rounded-xl">
+                          {prog.observacoes}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {secaoPrincipal === 'avaliacoes' && (
         <div className="mt-4">
-          <TabsContent value="avaliacoes" className="pt-0 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Fisioterapia */}
-              <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600 font-bold text-xs">
-                        F
-                      </span>
-                      <h4 className="font-bold text-gray-900">Fisioterapia</h4>
-                    </div>
-                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                      {avaliacoes.fisio.length} avaliação(ões)
-                    </Badge>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Fisioterapia */}
+            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600 font-bold text-xs">
+                      F
+                    </span>
+                    <h4 className="font-bold text-gray-900">Fisioterapia</h4>
                   </div>
-
-                  {avaliacoes.fisio.length === 0 ? (
-                    <p className="text-xs text-gray-400 py-4">
-                      Nenhuma avaliação de fisioterapia registrada.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 mt-3">
-                      {avaliacoes.fisio.map((av) => (
-                        <div
-                          key={av.id}
-                          onClick={() => navigate(`/prontuarios/${av.id}?esp=Fisioterapia`)}
-                          className="p-3 rounded-xl border border-gray-100 hover:border-blue-200 bg-gray-50/50 hover:bg-blue-50/30 transition-all cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <p className="text-xs font-bold text-gray-800">
-                              {formatDataPTBR(av.created)}
-                            </p>
-                            <p className="text-[11px] text-gray-500 truncate max-w-xs">
-                              {av.queixa_principal || 'Sem queixa informada'}
-                            </p>
-                          </div>
-                          <Badge
-                            className={
-                              av.status === 'Concluída'
-                                ? 'bg-emerald-100 text-emerald-800 text-[10px]'
-                                : 'bg-amber-100 text-amber-800 text-[10px]'
-                            }
-                          >
-                            {av.status}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                    {avaliacoes.fisio.length} avaliação(ões)
+                  </Badge>
                 </div>
 
-                {(() => {
-                  const rascunhoFisio = avaliacoes.fisio.find((a) => a.status === 'Rascunho')
-                  return (
-                    <div className="mt-4 flex flex-col gap-2">
-                      {rascunhoFisio && (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoFisio.id}&especialidade=Fisioterapia`,
-                            )
-                          }
-                          className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
-                        >
-                          <span>✏️ Continuar Rascunho</span>
-                        </Button>
-                      )}
-                      <Button
-                        onClick={() => {
-                          if (rascunhoFisio) {
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoFisio.id}&especialidade=Fisioterapia`,
-                            )
-                          } else {
-                            navigate(
-                              `/prontuarios/novo?paciente=${paciente.id}&especialidade=Fisioterapia`,
-                            )
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="rounded-xl text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50 w-full"
+                {avaliacoes.fisio.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-4">
+                    Nenhuma avaliação de fisioterapia registrada.
+                  </p>
+                ) : (
+                  <div className="space-y-2 mt-3">
+                    {avaliacoes.fisio.map((av) => (
+                      <div
+                        key={av.id}
+                        onClick={() => navigate(`/prontuarios/${av.id}?esp=Fisioterapia`)}
+                        className="p-3 rounded-xl border border-gray-100 hover:border-blue-200 bg-gray-50/50 hover:bg-blue-50/30 transition-all cursor-pointer flex items-center justify-between"
                       >
-                        {rascunhoFisio
-                          ? 'Continuar Rascunho Aberto'
-                          : '+ Nova Avaliação de Fisioterapia'}
-                      </Button>
-                    </div>
-                  )
-                })()}
+                        <div>
+                          <p className="text-xs font-bold text-gray-800">
+                            {formatDataPTBR(av.created)}
+                          </p>
+                          <p className="text-[11px] text-gray-500 truncate max-w-xs">
+                            {av.queixa_principal || 'Sem queixa informada'}
+                          </p>
+                        </div>
+                        <Badge
+                          className={
+                            av.status === 'Concluída'
+                              ? 'bg-emerald-100 text-emerald-800 text-[10px]'
+                              : 'bg-amber-100 text-amber-800 text-[10px]'
+                          }
+                        >
+                          {av.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Personal Trainer */}
-              <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600 font-bold text-xs">
-                        P
-                      </span>
-                      <h4 className="font-bold text-gray-900">Personal Trainer</h4>
-                    </div>
-                    <Badge
+              {(() => {
+                const rascunhoFisio = avaliacoes.fisio.find((a) => a.status === 'Rascunho')
+                return (
+                  <div className="mt-4 flex flex-col gap-2">
+                    {rascunhoFisio && (
+                      <Button
+                        onClick={() =>
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoFisio.id}&especialidade=Fisioterapia`,
+                          )
+                        }
+                        className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
+                      >
+                        <span>✏️ Continuar Rascunho</span>
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        if (rascunhoFisio) {
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoFisio.id}&especialidade=Fisioterapia`,
+                          )
+                        } else {
+                          navigate(
+                            `/prontuarios/novo?paciente=${paciente.id}&especialidade=Fisioterapia`,
+                          )
+                        }
+                      }}
                       variant="outline"
-                      className="bg-orange-50 text-orange-700 border-orange-200"
+                      size="sm"
+                      className="rounded-xl text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50 w-full"
                     >
-                      {avaliacoes.personal.length} avaliação(ões)
-                    </Badge>
+                      {rascunhoFisio
+                        ? 'Continuar Rascunho Aberto'
+                        : '+ Nova Avaliação de Fisioterapia'}
+                    </Button>
                   </div>
-
-                  {avaliacoes.personal.length === 0 ? (
-                    <p className="text-xs text-gray-400 py-4">
-                      Nenhuma avaliação de personal registrada.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 mt-3">
-                      {avaliacoes.personal.map((av) => (
-                        <div
-                          key={av.id}
-                          onClick={() => navigate(`/prontuarios/${av.id}?esp=Personal`)}
-                          className="p-3 rounded-xl border border-gray-100 hover:border-orange-200 bg-gray-50/50 hover:bg-orange-50/30 transition-all cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <p className="text-xs font-bold text-gray-800">
-                              {formatDataPTBR(av.created)}
-                            </p>
-                            <p className="text-[11px] text-gray-500 truncate max-w-xs">
-                              Objetivo: {av.objetivo_principal || 'Geral'}
-                            </p>
-                          </div>
-                          <Badge
-                            className={
-                              av.status === 'Concluída'
-                                ? 'bg-emerald-100 text-emerald-800 text-[10px]'
-                                : 'bg-amber-100 text-amber-800 text-[10px]'
-                            }
-                          >
-                            {av.status}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {(() => {
-                  const rascunhoPersonal = avaliacoes.personal.find((a) => a.status === 'Rascunho')
-                  return (
-                    <div className="mt-4 flex flex-col gap-2">
-                      {rascunhoPersonal && (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoPersonal.id}&especialidade=Personal`,
-                            )
-                          }
-                          className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
-                        >
-                          <span>✏️ Continuar Rascunho</span>
-                        </Button>
-                      )}
-                      <Button
-                        onClick={() => {
-                          if (rascunhoPersonal) {
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoPersonal.id}&especialidade=Personal`,
-                            )
-                          } else {
-                            navigate(
-                              `/prontuarios/novo?paciente=${paciente.id}&especialidade=Personal`,
-                            )
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="rounded-xl text-xs font-semibold text-orange-600 border-orange-200 hover:bg-orange-50 w-full"
-                      >
-                        {rascunhoPersonal
-                          ? 'Continuar Rascunho Aberto'
-                          : '+ Nova Avaliação de Personal'}
-                      </Button>
-                    </div>
-                  )
-                })()}
-              </div>
-
-              {/* Nutrição */}
-              <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-50 text-green-600 font-bold text-xs">
-                        N
-                      </span>
-                      <h4 className="font-bold text-gray-900">Nutrição</h4>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className="bg-green-50 text-green-700 border-green-200"
-                    >
-                      {avaliacoes.nutri.length} avaliação(ões)
-                    </Badge>
-                  </div>
-
-                  {avaliacoes.nutri.length === 0 ? (
-                    <p className="text-xs text-gray-400 py-4">
-                      Nenhuma avaliação de nutrição registrada.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 mt-3">
-                      {avaliacoes.nutri.map((av) => (
-                        <div
-                          key={av.id}
-                          onClick={() => navigate(`/prontuarios/${av.id}?esp=Nutrição`)}
-                          className="p-3 rounded-xl border border-gray-100 hover:border-green-200 bg-gray-50/50 hover:bg-green-50/30 transition-all cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <p className="text-xs font-bold text-gray-800">
-                              {formatDataPTBR(av.created)}
-                            </p>
-                            <p className="text-[11px] text-gray-500 truncate max-w-xs">
-                              {av.objetivos || 'Plano nutricional'}
-                            </p>
-                          </div>
-                          <Badge
-                            className={
-                              av.status === 'Concluída'
-                                ? 'bg-emerald-100 text-emerald-800 text-[10px]'
-                                : 'bg-amber-100 text-amber-800 text-[10px]'
-                            }
-                          >
-                            {av.status}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {(() => {
-                  const rascunhoNutri = avaliacoes.nutri.find((a) => a.status === 'Rascunho')
-                  return (
-                    <div className="mt-4 flex flex-col gap-2">
-                      {rascunhoNutri && (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoNutri.id}&especialidade=Nutrição`,
-                            )
-                          }
-                          className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
-                        >
-                          <span>✏️ Continuar Rascunho</span>
-                        </Button>
-                      )}
-                      <Button
-                        onClick={() => {
-                          if (rascunhoNutri) {
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoNutri.id}&especialidade=Nutrição`,
-                            )
-                          } else {
-                            navigate(
-                              `/prontuarios/novo?paciente=${paciente.id}&especialidade=Nutrição`,
-                            )
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="rounded-xl text-xs font-semibold text-green-600 border-green-200 hover:bg-green-50 w-full"
-                      >
-                        {rascunhoNutri
-                          ? 'Continuar Rascunho Aberto'
-                          : '+ Nova Avaliação de Nutrição'}
-                      </Button>
-                    </div>
-                  )
-                })()}
-              </div>
-
-              {/* Médico */}
-              <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600 font-bold text-xs">
-                        M
-                      </span>
-                      <h4 className="font-bold text-gray-900">Médico</h4>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className="bg-purple-50 text-purple-700 border-purple-200"
-                    >
-                      {avaliacoes.medico.length} avaliação(ões)
-                    </Badge>
-                  </div>
-
-                  {avaliacoes.medico.length === 0 ? (
-                    <p className="text-xs text-gray-400 py-4">
-                      Nenhuma avaliação médica registrada.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 mt-3">
-                      {avaliacoes.medico.map((av) => (
-                        <div
-                          key={av.id}
-                          onClick={() => navigate(`/prontuarios/${av.id}?esp=Médico`)}
-                          className="p-3 rounded-xl border border-gray-100 hover:border-purple-200 bg-gray-50/50 hover:bg-purple-50/30 transition-all cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <p className="text-xs font-bold text-gray-800">
-                              {formatDataPTBR(av.created)}
-                            </p>
-                            <p className="text-[11px] text-gray-500 truncate max-w-xs">
-                              {av.hipotese_diagnostica || av.queixa_principal || 'Consulta clínica'}
-                            </p>
-                          </div>
-                          <Badge
-                            className={
-                              av.status === 'Concluída'
-                                ? 'bg-emerald-100 text-emerald-800 text-[10px]'
-                                : 'bg-amber-100 text-amber-800 text-[10px]'
-                            }
-                          >
-                            {av.status}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {(() => {
-                  const rascunhoMedico = avaliacoes.medico.find((a) => a.status === 'Rascunho')
-                  return (
-                    <div className="mt-4 flex flex-col gap-2">
-                      {rascunhoMedico && (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoMedico.id}&especialidade=Médico`,
-                            )
-                          }
-                          className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
-                        >
-                          <span>✏️ Continuar Rascunho</span>
-                        </Button>
-                      )}
-                      <Button
-                        onClick={() => {
-                          if (rascunhoMedico) {
-                            navigate(
-                              `/prontuarios/novo?edit=${rascunhoMedico.id}&especialidade=Médico`,
-                            )
-                          } else {
-                            navigate(
-                              `/prontuarios/novo?paciente=${paciente.id}&especialidade=Médico`,
-                            )
-                          }
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="mt-4 rounded-xl text-xs font-semibold text-purple-600 border-purple-200 hover:bg-purple-50 w-full"
-                      >
-                        {rascunhoMedico ? 'Continuar Rascunho Aberto' : '+ Nova Avaliação Médica'}
-                      </Button>
-                    </div>
-                  )
-                })()}
-              </div>
+                )
+              })()}
             </div>
-          </TabsContent>
+
+            {/* Personal Trainer */}
+            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600 font-bold text-xs">
+                      P
+                    </span>
+                    <h4 className="font-bold text-gray-900">Personal Trainer</h4>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="bg-orange-50 text-orange-700 border-orange-200"
+                  >
+                    {avaliacoes.personal.length} avaliação(ões)
+                  </Badge>
+                </div>
+
+                {avaliacoes.personal.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-4">
+                    Nenhuma avaliação de personal registrada.
+                  </p>
+                ) : (
+                  <div className="space-y-2 mt-3">
+                    {avaliacoes.personal.map((av) => (
+                      <div
+                        key={av.id}
+                        onClick={() => navigate(`/prontuarios/${av.id}?esp=Personal`)}
+                        className="p-3 rounded-xl border border-gray-100 hover:border-orange-200 bg-gray-50/50 hover:bg-orange-50/30 transition-all cursor-pointer flex items-center justify-between"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-gray-800">
+                            {formatDataPTBR(av.created)}
+                          </p>
+                          <p className="text-[11px] text-gray-500 truncate max-w-xs">
+                            Objetivo: {av.objetivo_principal || 'Geral'}
+                          </p>
+                        </div>
+                        <Badge
+                          className={
+                            av.status === 'Concluída'
+                              ? 'bg-emerald-100 text-emerald-800 text-[10px]'
+                              : 'bg-amber-100 text-amber-800 text-[10px]'
+                          }
+                        >
+                          {av.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const rascunhoPersonal = avaliacoes.personal.find((a) => a.status === 'Rascunho')
+                return (
+                  <div className="mt-4 flex flex-col gap-2">
+                    {rascunhoPersonal && (
+                      <Button
+                        onClick={() =>
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoPersonal.id}&especialidade=Personal`,
+                          )
+                        }
+                        className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
+                      >
+                        <span>✏️ Continuar Rascunho</span>
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        if (rascunhoPersonal) {
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoPersonal.id}&especialidade=Personal`,
+                          )
+                        } else {
+                          navigate(
+                            `/prontuarios/novo?paciente=${paciente.id}&especialidade=Personal`,
+                          )
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl text-xs font-semibold text-orange-600 border-orange-200 hover:bg-orange-50 w-full"
+                    >
+                      {rascunhoPersonal
+                        ? 'Continuar Rascunho Aberto'
+                        : '+ Nova Avaliação de Personal'}
+                    </Button>
+                  </div>
+                )
+              })()}
+            </div>
+
+            {/* Nutrição */}
+            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-50 text-green-600 font-bold text-xs">
+                      N
+                    </span>
+                    <h4 className="font-bold text-gray-900">Nutrição</h4>
+                  </div>
+                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    {avaliacoes.nutri.length} avaliação(ões)
+                  </Badge>
+                </div>
+
+                {avaliacoes.nutri.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-4">
+                    Nenhuma avaliação de nutrição registrada.
+                  </p>
+                ) : (
+                  <div className="space-y-2 mt-3">
+                    {avaliacoes.nutri.map((av) => (
+                      <div
+                        key={av.id}
+                        onClick={() => navigate(`/prontuarios/${av.id}?esp=Nutrição`)}
+                        className="p-3 rounded-xl border border-gray-100 hover:border-green-200 bg-gray-50/50 hover:bg-green-50/30 transition-all cursor-pointer flex items-center justify-between"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-gray-800">
+                            {formatDataPTBR(av.created)}
+                          </p>
+                          <p className="text-[11px] text-gray-500 truncate max-w-xs">
+                            {av.objetivos || 'Plano nutricional'}
+                          </p>
+                        </div>
+                        <Badge
+                          className={
+                            av.status === 'Concluída'
+                              ? 'bg-emerald-100 text-emerald-800 text-[10px]'
+                              : 'bg-amber-100 text-amber-800 text-[10px]'
+                          }
+                        >
+                          {av.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const rascunhoNutri = avaliacoes.nutri.find((a) => a.status === 'Rascunho')
+                return (
+                  <div className="mt-4 flex flex-col gap-2">
+                    {rascunhoNutri && (
+                      <Button
+                        onClick={() =>
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoNutri.id}&especialidade=Nutrição`,
+                          )
+                        }
+                        className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
+                      >
+                        <span>✏️ Continuar Rascunho</span>
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        if (rascunhoNutri) {
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoNutri.id}&especialidade=Nutrição`,
+                          )
+                        } else {
+                          navigate(
+                            `/prontuarios/novo?paciente=${paciente.id}&especialidade=Nutrição`,
+                          )
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl text-xs font-semibold text-green-600 border-green-200 hover:bg-green-50 w-full"
+                    >
+                      {rascunhoNutri ? 'Continuar Rascunho Aberto' : '+ Nova Avaliação de Nutrição'}
+                    </Button>
+                  </div>
+                )
+              })()}
+            </div>
+
+            {/* Médico */}
+            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600 font-bold text-xs">
+                      M
+                    </span>
+                    <h4 className="font-bold text-gray-900">Médico</h4>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="bg-purple-50 text-purple-700 border-purple-200"
+                  >
+                    {avaliacoes.medico.length} avaliação(ões)
+                  </Badge>
+                </div>
+
+                {avaliacoes.medico.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-4">Nenhuma avaliação médica registrada.</p>
+                ) : (
+                  <div className="space-y-2 mt-3">
+                    {avaliacoes.medico.map((av) => (
+                      <div
+                        key={av.id}
+                        onClick={() => navigate(`/prontuarios/${av.id}?esp=Médico`)}
+                        className="p-3 rounded-xl border border-gray-100 hover:border-purple-200 bg-gray-50/50 hover:bg-purple-50/30 transition-all cursor-pointer flex items-center justify-between"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-gray-800">
+                            {formatDataPTBR(av.created)}
+                          </p>
+                          <p className="text-[11px] text-gray-500 truncate max-w-xs">
+                            {av.hipotese_diagnostica || av.queixa_principal || 'Consulta clínica'}
+                          </p>
+                        </div>
+                        <Badge
+                          className={
+                            av.status === 'Concluída'
+                              ? 'bg-emerald-100 text-emerald-800 text-[10px]'
+                              : 'bg-amber-100 text-amber-800 text-[10px]'
+                          }
+                        >
+                          {av.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const rascunhoMedico = avaliacoes.medico.find((a) => a.status === 'Rascunho')
+                return (
+                  <div className="mt-4 flex flex-col gap-2">
+                    {rascunhoMedico && (
+                      <Button
+                        onClick={() =>
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoMedico.id}&especialidade=Médico`,
+                          )
+                        }
+                        className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white w-full shadow-xs flex items-center justify-center gap-1.5"
+                      >
+                        <span>✏️ Continuar Rascunho</span>
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        if (rascunhoMedico) {
+                          navigate(
+                            `/prontuarios/novo?edit=${rascunhoMedico.id}&especialidade=Médico`,
+                          )
+                        } else {
+                          navigate(`/prontuarios/novo?paciente=${paciente.id}&especialidade=Médico`)
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="mt-4 rounded-xl text-xs font-semibold text-purple-600 border-purple-200 hover:bg-purple-50 w-full"
+                    >
+                      {rascunhoMedico ? 'Continuar Rascunho Aberto' : '+ Nova Avaliação Médica'}
+                    </Button>
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
         </div>
       )}
 
       {/* DADOS PESSOAIS */}
       {secaoPrincipal === 'dados' && (
         <div className="mt-4">
-          <TabsContent value="dados" className="pt-0">
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm max-w-2xl">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-1">
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900">Dados Cadastrais</h3>
-                  <p className="text-xs text-gray-400">
-                    Atualize as informações cadastrais do paciente.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => setEdicaoCadastroInicialOpen(true)}
-                  className="bg-[#1E2530] hover:bg-[#2C3848] text-white font-bold rounded-xl h-10 px-4 text-xs shadow-sm flex items-center gap-1.5 shrink-0"
-                >
-                  <ClipboardList className="h-4 w-4" /> EDITAR CADASTRO INICIAL
-                </Button>
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm max-w-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-1">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Dados Cadastrais</h3>
+                <p className="text-xs text-gray-400">
+                  Atualize as informações cadastrais do paciente.
+                </p>
               </div>
-              <form onSubmit={handleSaveDadosPessoais} className="space-y-4 mt-6">
-                {dadosPessoaisSujos && (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span>
-                      Existem alterações não salvas neste formulário. Clique em{' '}
-                      <strong>Salvar Dados</strong> para gravá-las — sair da tela sem salvar
-                      descarta o que foi digitado.
-                    </span>
-                  </div>
-                )}
+              <Button
+                type="button"
+                onClick={() => setEdicaoCadastroInicialOpen(true)}
+                className="bg-[#1E2530] hover:bg-[#2C3848] text-white font-bold rounded-xl h-10 px-4 text-xs shadow-sm flex items-center gap-1.5 shrink-0"
+              >
+                <ClipboardList className="h-4 w-4" /> EDITAR CADASTRO INICIAL
+              </Button>
+            </div>
+            <form onSubmit={handleSaveDadosPessoais} className="space-y-4 mt-6">
+              {dadosPessoaisSujos && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>
+                    Existem alterações não salvas neste formulário. Clique em{' '}
+                    <strong>Salvar Dados</strong> para gravá-las — sair da tela sem salvar descarta
+                    o que foi digitado.
+                  </span>
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Nome completo *</Label>
+                <Input
+                  required
+                  value={editNome}
+                  onChange={(e) => setEditNome(e.target.value)}
+                  className="h-10 rounded-xl border-gray-200"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Nome completo *</Label>
+                  <Label className="text-xs font-semibold text-gray-700">CPF</Label>
                   <Input
-                    required
-                    value={editNome}
-                    onChange={(e) => setEditNome(e.target.value)}
+                    value={editCpf}
+                    onChange={(e) => setEditCpf(e.target.value)}
                     className="h-10 rounded-xl border-gray-200"
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Data de Nascimento</Label>
+                  <Input
+                    type="date"
+                    value={editDataNasc}
+                    onChange={(e) => setEditDataNasc(e.target.value)}
+                    className="h-10 rounded-xl border-gray-200"
+                  />
+                </div>
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">CPF</Label>
-                    <Input
-                      value={editCpf}
-                      onChange={(e) => setEditCpf(e.target.value)}
-                      className="h-10 rounded-xl border-gray-200"
-                    />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Celular / WhatsApp</Label>
+                  <Input
+                    value={editTelefone}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, '').slice(0, 11)
+                      if (raw.length <= 2) setEditTelefone(raw)
+                      else if (raw.length <= 6)
+                        setEditTelefone(`(${raw.slice(0, 2)}) ${raw.slice(2)}`)
+                      else if (raw.length <= 10)
+                        setEditTelefone(`(${raw.slice(0, 2)}) ${raw.slice(2, 6)}-${raw.slice(6)}`)
+                      else
+                        setEditTelefone(
+                          `(${raw.slice(0, 2)}) ${raw.slice(2, 7)}-${raw.slice(7, 11)}`,
+                        )
+                    }}
+                    className="h-10 rounded-xl border-gray-200 font-mono text-xs sm:text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">E-mail</Label>
+                  <Input
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Bloco de Endereço Estruturado */}
+              <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-200/70 space-y-3.5">
+                <div className="flex items-center justify-between pb-1 border-b border-gray-200/50">
+                  <span className="text-xs font-bold text-[#8C6527] uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5" /> Endereço Residencial Completo
+                  </span>
+                  {cepFeedback && (
+                    <span className="text-[11px] text-[#8C6527] font-medium">{cepFeedback}</span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-gray-600">CEP</Label>
+                    <div className="relative">
+                      <Input
+                        placeholder="00000-000"
+                        value={editCep}
+                        onChange={(e) => handleCepChange(e.target.value)}
+                        className="h-10 rounded-xl border-gray-200 bg-white font-mono text-xs pr-7"
+                      />
+                      {loadingCep && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8C6527] absolute right-2.5 top-3" />
+                      )}
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Data de Nascimento
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-[11px] font-semibold text-gray-600">
+                      Rua / Logradouro
                     </Label>
                     <Input
-                      type="date"
-                      value={editDataNasc}
-                      onChange={(e) => setEditDataNasc(e.target.value)}
-                      className="h-10 rounded-xl border-gray-200"
+                      placeholder="Ex: Rua das Flores"
+                      value={editRua}
+                      onChange={(e) => setEditRua(e.target.value)}
+                      className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
                     />
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-gray-600">Número</Label>
+                    <Input
+                      placeholder="Ex: 123"
+                      value={editNumero}
+                      onChange={(e) => setEditNumero(e.target.value)}
+                      className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-gray-600">Complemento</Label>
+                    <Input
+                      placeholder="Apto, Bloco..."
+                      value={editComplemento}
+                      onChange={(e) => setEditComplemento(e.target.value)}
+                      className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-gray-600">Bairro</Label>
+                    <Input
+                      placeholder="Ex: Centro"
+                      value={editBairro}
+                      onChange={(e) => setEditBairro(e.target.value)}
+                      className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-[11px] font-semibold text-gray-600">Cidade</Label>
+                    <Input
+                      placeholder="Ex: Vinhedo"
+                      value={editCidade}
+                      onChange={(e) => setEditCidade(e.target.value)}
+                      className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-gray-600">Estado (UF)</Label>
+                    <Input
+                      maxLength={2}
+                      placeholder="SP"
+                      value={editEstado}
+                      onChange={(e) => setEditEstado(e.target.value.toUpperCase())}
+                      className="h-10 rounded-xl border-gray-200 bg-white font-mono uppercase text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-700">Status</Label>
+                <Select
+                  value={editStatus}
+                  onValueChange={(val) => setEditStatus(val as StatusPaciente)}
+                >
+                  <SelectTrigger className="h-10 rounded-xl border-gray-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Ativo">Ativo</SelectItem>
+                    <SelectItem value="Pré-cadastro">Pré-cadastro</SelectItem>
+                    <SelectItem value="Inativo">Inativo</SelectItem>
+                  </SelectContent>{' '}
+                </Select>
+              </div>
+
+              {/* Seção adicional de respostas do formulário de pré-cadastro */}
+              <div className="pt-4 border-t border-gray-100 space-y-4">
+                <h4 className="text-xs font-bold text-[#8C6527] uppercase tracking-wider">
+                  Informações de Pré-Cadastro (Questionário)
+                </h4>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-gray-700">
-                      Celular / WhatsApp
+                      Como chegou até nós
                     </Label>
                     <Input
-                      value={editTelefone}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/\D/g, '').slice(0, 11)
-                        if (raw.length <= 2) setEditTelefone(raw)
-                        else if (raw.length <= 6)
-                          setEditTelefone(`(${raw.slice(0, 2)}) ${raw.slice(2)}`)
-                        else if (raw.length <= 10)
-                          setEditTelefone(`(${raw.slice(0, 2)}) ${raw.slice(2, 6)}-${raw.slice(6)}`)
-                        else
-                          setEditTelefone(
-                            `(${raw.slice(0, 2)}) ${raw.slice(2, 7)}-${raw.slice(7, 11)}`,
-                          )
-                      }}
-                      className="h-10 rounded-xl border-gray-200 font-mono text-xs sm:text-sm"
+                      value={editOrigem}
+                      onChange={(e) => setEditOrigem(e.target.value)}
+                      placeholder="Indicação, Google, Instagram..."
+                      className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">E-mail</Label>
+                    <Label className="text-xs font-semibold text-gray-700">Quem lhe indicou?</Label>
                     <Input
-                      type="email"
-                      value={editEmail}
-                      onChange={(e) => setEditEmail(e.target.value)}
+                      value={editQuemIndicou}
+                      onChange={(e) => setEditQuemIndicou(e.target.value)}
+                      placeholder="Nome do médico, academia, amigo..."
                       className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
                     />
                   </div>
                 </div>
 
-                {/* Bloco de Endereço Estruturado */}
-                <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-200/70 space-y-3.5">
-                  <div className="flex items-center justify-between pb-1 border-b border-gray-200/50">
-                    <span className="text-xs font-bold text-[#8C6527] uppercase tracking-wider flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5" /> Endereço Residencial Completo
-                    </span>
-                    {cepFeedback && (
-                      <span className="text-[11px] text-[#8C6527] font-medium">{cepFeedback}</span>
-                    )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">Atividade Física</Label>
+                    <Input
+                      value={editAtividadeFisica}
+                      onChange={(e) => setEditAtividadeFisica(e.target.value)}
+                      placeholder="Musculação, corrida, etc."
+                      className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
+                    />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-gray-600">CEP</Label>
-                      <div className="relative">
-                        <Input
-                          placeholder="00000-000"
-                          value={editCep}
-                          onChange={(e) => handleCepChange(e.target.value)}
-                          className="h-10 rounded-xl border-gray-200 bg-white font-mono text-xs pr-7"
-                        />
-                        {loadingCep && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8C6527] absolute right-2.5 top-3" />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-[11px] font-semibold text-gray-600">
-                        Rua / Logradouro
-                      </Label>
-                      <Input
-                        placeholder="Ex: Rua das Flores"
-                        value={editRua}
-                        onChange={(e) => setEditRua(e.target.value)}
-                        className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">
+                      Frequência Semanal
+                    </Label>
+                    <Input
+                      value={editFrequenciaSemanal}
+                      onChange={(e) => setEditFrequenciaSemanal(e.target.value)}
+                      placeholder="Ex: 3 x"
+                      className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
+                    />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-gray-600">Número</Label>
-                      <Input
-                        placeholder="Ex: 123"
-                        value={editNumero}
-                        onChange={(e) => setEditNumero(e.target.value)}
-                        className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-gray-600">Complemento</Label>
-                      <Input
-                        placeholder="Apto, Bloco..."
-                        value={editComplemento}
-                        onChange={(e) => setEditComplemento(e.target.value)}
-                        className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-gray-600">Bairro</Label>
-                      <Input
-                        placeholder="Ex: Centro"
-                        value={editBairro}
-                        onChange={(e) => setEditBairro(e.target.value)}
-                        className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-[11px] font-semibold text-gray-600">Cidade</Label>
-                      <Input
-                        placeholder="Ex: Vinhedo"
-                        value={editCidade}
-                        onChange={(e) => setEditCidade(e.target.value)}
-                        className="h-10 rounded-xl border-gray-200 bg-white text-xs sm:text-sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-gray-600">Estado (UF)</Label>
-                      <Input
-                        maxLength={2}
-                        placeholder="SP"
-                        value={editEstado}
-                        onChange={(e) => setEditEstado(e.target.value.toUpperCase())}
-                        className="h-10 rounded-xl border-gray-200 bg-white font-mono uppercase text-xs sm:text-sm"
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-700">Duração Média</Label>
+                    <Input
+                      value={editDuracaoTreino}
+                      onChange={(e) => setEditDuracaoTreino(e.target.value)}
+                      placeholder="Ex: 1 hora"
+                      className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Status</Label>
-                  <Select
-                    value={editStatus}
-                    onValueChange={(val) => setEditStatus(val as StatusPaciente)}
-                  >
-                    <SelectTrigger className="h-10 rounded-xl border-gray-200">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Ativo">Ativo</SelectItem>
-                      <SelectItem value="Pré-cadastro">Pré-cadastro</SelectItem>
-                      <SelectItem value="Inativo">Inativo</SelectItem>
-                    </SelectContent>{' '}
-                  </Select>
-                </div>
-
-                {/* Seção adicional de respostas do formulário de pré-cadastro */}
-                <div className="pt-4 border-t border-gray-100 space-y-4">
-                  <h4 className="text-xs font-bold text-[#8C6527] uppercase tracking-wider">
-                    Informações de Pré-Cadastro (Questionário)
-                  </h4>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-700">
-                        Como chegou até nós
-                      </Label>
-                      <Input
-                        value={editOrigem}
-                        onChange={(e) => setEditOrigem(e.target.value)}
-                        placeholder="Indicação, Google, Instagram..."
-                        className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-700">
-                        Quem lhe indicou?
-                      </Label>
-                      <Input
-                        value={editQuemIndicou}
-                        onChange={(e) => setEditQuemIndicou(e.target.value)}
-                        placeholder="Nome do médico, academia, amigo..."
-                        className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-700">
-                        Atividade Física
-                      </Label>
-                      <Input
-                        value={editAtividadeFisica}
-                        onChange={(e) => setEditAtividadeFisica(e.target.value)}
-                        placeholder="Musculação, corrida, etc."
-                        className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-700">
-                        Frequência Semanal
-                      </Label>
-                      <Input
-                        value={editFrequenciaSemanal}
-                        onChange={(e) => setEditFrequenciaSemanal(e.target.value)}
-                        placeholder="Ex: 3 x"
-                        className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-700">Duração Média</Label>
-                      <Input
-                        value={editDuracaoTreino}
-                        onChange={(e) => setEditDuracaoTreino(e.target.value)}
-                        placeholder="Ex: 1 hora"
-                        className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Motivo que trouxe até aqui
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      value={editMotivo}
-                      onChange={(e) => setEditMotivo(e.target.value)}
-                      className="rounded-xl border-gray-200 text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Limitações / O que incomoda
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      value={editLimitacoes}
-                      onChange={(e) => setEditLimitacoes(e.target.value)}
-                      className="rounded-xl border-gray-200 text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Tratamentos já tentados
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      value={editTratamentos}
-                      onChange={(e) => setEditTratamentos(e.target.value)}
-                      className="rounded-xl border-gray-200 text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Resultado que espera
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      value={editResultado}
-                      onChange={(e) => setEditResultado(e.target.value)}
-                      className="rounded-xl border-gray-200 text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-700">
-                      Diagnóstico Médico
-                    </Label>
-                    <Input
-                      value={editDiagnostico}
-                      onChange={(e) => setEditDiagnostico(e.target.value)}
-                      className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 pt-2">
                   <Label className="text-xs font-semibold text-gray-700">
-                    Observações Clínicas / Gerais
+                    Motivo que trouxe até aqui
                   </Label>
                   <Textarea
-                    rows={3}
-                    value={editObs}
-                    onChange={(e) => setEditObs(e.target.value)}
+                    rows={2}
+                    value={editMotivo}
+                    onChange={(e) => setEditMotivo(e.target.value)}
                     className="rounded-xl border-gray-200 text-xs sm:text-sm"
                   />
                 </div>
 
-                <div className="pt-2">
-                  <Button
-                    type="submit"
-                    disabled={savingDados}
-                    className="bg-gradient-to-r from-[#C9A46A] via-[#B88E52] to-[#A37839] hover:brightness-105 text-[#33221C] font-bold rounded-xl h-10 px-6 shadow-sm border border-[#DFBF8E]/40"
-                  >
-                    {savingDados ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando...
-                      </>
-                    ) : (
-                      'Salvar Alterações'
-                    )}
-                  </Button>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">
+                    Limitações / O que incomoda
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={editLimitacoes}
+                    onChange={(e) => setEditLimitacoes(e.target.value)}
+                    className="rounded-xl border-gray-200 text-xs sm:text-sm"
+                  />
                 </div>
-              </form>
-            </div>
-          </TabsContent>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">
+                    Tratamentos já tentados
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={editTratamentos}
+                    onChange={(e) => setEditTratamentos(e.target.value)}
+                    className="rounded-xl border-gray-200 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">
+                    Resultado que espera
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={editResultado}
+                    onChange={(e) => setEditResultado(e.target.value)}
+                    className="rounded-xl border-gray-200 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-gray-700">Diagnóstico Médico</Label>
+                  <Input
+                    value={editDiagnostico}
+                    onChange={(e) => setEditDiagnostico(e.target.value)}
+                    className="h-10 rounded-xl border-gray-200 text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-2">
+                <Label className="text-xs font-semibold text-gray-700">
+                  Observações Clínicas / Gerais
+                </Label>
+                <Textarea
+                  rows={3}
+                  value={editObs}
+                  onChange={(e) => setEditObs(e.target.value)}
+                  className="rounded-xl border-gray-200 text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  disabled={savingDados}
+                  className="bg-gradient-to-r from-[#C9A46A] via-[#B88E52] to-[#A37839] hover:brightness-105 text-[#33221C] font-bold rounded-xl h-10 px-6 shadow-sm border border-[#DFBF8E]/40"
+                >
+                  {savingDados ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando...
+                    </>
+                  ) : (
+                    'Salvar Alterações'
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

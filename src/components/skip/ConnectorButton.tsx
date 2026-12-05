@@ -20,7 +20,6 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Called after a successful connect() (CartaoGoogleAgenda depends on this). */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
