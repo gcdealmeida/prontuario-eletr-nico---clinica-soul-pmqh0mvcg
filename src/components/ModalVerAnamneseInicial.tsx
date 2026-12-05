@@ -15,7 +15,7 @@ type ModalVerAnamneseInicialProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   paciente: PacienteRecord
-  /** Chamado para abrir a edição (ModalEditarCadastroInicial). */
+  /** Chamado para abrir a edição (janela única ModalEditarDados). */
   onEditar: () => void
 }
 

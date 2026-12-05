@@ -10,17 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import {
-  Pencil,
-  ClipboardList,
-  Phone,
-  Mail,
-  MapPin,
-  Cake,
-  BadgeCheck,
-  IdCard,
-  FileText,
-} from 'lucide-react'
+import { Pencil, Phone, Mail, MapPin, Cake, BadgeCheck, IdCard, FileText } from 'lucide-react'
 import type { PacienteRecord } from '@/types/database'
 import { formatarEnderecoCompleto } from '@/services/pacientes'
 
@@ -29,7 +19,6 @@ type ModalPerfilPacienteProps = {
   onOpenChange: (open: boolean) => void
   paciente: PacienteRecord
   onEditar: () => void
-  onEditarCadastroInicial?: () => void
 }
 
 const formatarData = (data?: string) => {
@@ -90,7 +79,6 @@ export function ModalPerfilPaciente({
   onOpenChange,
   paciente,
   onEditar,
-  onEditarCadastroInicial,
 }: ModalPerfilPacienteProps) {
   // Recoloca o foco no título do diálogo ao abrir (fecha com Esc via Dialog).
   useEffect(() => {
@@ -172,16 +160,6 @@ export function ModalPerfilPaciente({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
-          {onEditarCadastroInicial && (
-            <Button
-              type="button"
-              onClick={onEditarCadastroInicial}
-              className="bg-[#1E2530] hover:bg-[#2C3848] text-white font-bold"
-            >
-              <ClipboardList className="h-4 w-4 mr-1.5" />
-              EDITAR
-            </Button>
-          )}
           <Button
             type="button"
             onClick={onEditar}

@@ -116,7 +116,7 @@ export function ModalEditarDados({ open, onOpenChange, paciente, onSaved }: Moda
     } catch (err) {
       toast({
         title: 'Erro ao salvar',
-        description: traduzirErroSalvamento(getErrorMessage(err)),
+        description: traduzirErroSalvamento(getErrorMessage(err), 'Dados do Paciente'),
         variant: 'destructive',
       })
     } finally {
