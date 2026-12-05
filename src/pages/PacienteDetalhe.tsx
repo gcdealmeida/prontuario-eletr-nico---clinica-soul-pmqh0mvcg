@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Calendar,
   FileText,
-  User,
   Clock,
   ChevronDown,
   ChevronUp,
@@ -79,7 +78,6 @@ const ITENS_REGUA: { valor: SecaoPrincipal; rotulo: string; icone: LucideIcon }[
   { valor: 'evolucoes', rotulo: 'Evoluções', icone: Activity },
   { valor: 'programas', rotulo: 'Programa de Exercícios', icone: Dumbbell },
   { valor: 'avaliacoes', rotulo: 'Avaliações', icone: FileText },
-  { valor: 'dados', rotulo: 'Dados Pessoais', icone: User },
 ]
 
 /**
@@ -636,7 +634,7 @@ export default function PacienteDetalhe() {
 
       {/* Header Block */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
             <Avatar className="h-20 w-20 rounded-2xl bg-gradient-to-tr from-[#C9A46A] to-[#B87355] text-white font-bold text-2xl shadow-md border-2 border-white shrink-0">
               <AvatarFallback className="bg-gradient-to-tr from-[#C9A46A] to-[#B87355] text-[#33221C] font-bold">
@@ -676,29 +674,6 @@ export default function PacienteDetalhe() {
                 <span className="sr-only">(abre o perfil de {paciente.nome})</span>
               </button>
 
-              {/* Patient meta */}
-              <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-gray-600">
-                <span className="font-mono">CPF: {formatCPF(paciente.cpf)}</span>
-                {paciente.telefone && (
-                  <span className="flex items-center gap-1">
-                    <Phone className="h-3 w-3 text-gray-400" />
-                    {formatTelefone(paciente.telefone)}
-                  </span>
-                )}
-                {paciente.email && (
-                  <span className="flex items-center gap-1">
-                    <Mail className="h-3 w-3 text-gray-400" />
-                    {paciente.email}
-                  </span>
-                )}
-                {(formatarEnderecoCompleto(paciente) || paciente.endereco) && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3 w-3 text-gray-400" />
-                    {formatarEnderecoCompleto(paciente) || paciente.endereco}
-                  </span>
-                )}
-              </div>
-
               {/* Specialty Chips */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mr-1">
@@ -721,6 +696,30 @@ export default function PacienteDetalhe() {
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Dados pessoais do paciente (CPF, telefone, e-mail, endereço)
+              — exibidos acima dos botões de ação */}
+          <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-gray-600">
+            <span className="font-mono">CPF: {formatCPF(paciente.cpf)}</span>
+            {paciente.telefone && (
+              <span className="flex items-center gap-1">
+                <Phone className="h-3 w-3 text-gray-400" />
+                {formatTelefone(paciente.telefone)}
+              </span>
+            )}
+            {paciente.email && (
+              <span className="flex items-center gap-1">
+                <Mail className="h-3 w-3 text-gray-400" />
+                {paciente.email}
+              </span>
+            )}
+            {(formatarEnderecoCompleto(paciente) || paciente.endereco) && (
+              <span className="flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-gray-400" />
+                {formatarEnderecoCompleto(paciente) || paciente.endereco}
+              </span>
+            )}
           </div>
 
           {/* Action buttons */}
@@ -807,9 +806,9 @@ export default function PacienteDetalhe() {
           </div>
         </div>
 
-        {/* Régua de navegação principal (5 seções) — posicionada
-          imediatamente após os botões de ação e ANTES dos banners
-          de Pré-cadastro / Anamnese Inicial */}
+        {/* Régua de navegação principal (4 seções) — posicionada
+           imediatamente após os botões de ação e ANTES dos banners
+           de Pré-cadastro / Anamnese Inicial */}
         <div
           className="mt-6 bg-white rounded-2xl p-1.5 border border-[#E3C89A]/60 shadow-xs flex flex-wrap items-center gap-1"
           role="group"

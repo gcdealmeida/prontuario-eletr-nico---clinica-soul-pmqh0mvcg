@@ -20,6 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Called after connect() succeeds — used to refresh consumers of the toolkit. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
