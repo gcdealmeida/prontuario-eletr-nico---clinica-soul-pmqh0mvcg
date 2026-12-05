@@ -63,8 +63,9 @@ import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { traduzirErroSalvamento } from '@/lib/errosSalvamento'
 import { useAuth } from '@/contexts/AuthContext'
 import { ativarCadastroPaciente } from '@/services/pacientes'
-import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck } from 'lucide-react'
+import { FileSpreadsheet, GitMerge, UserCheck, ShieldCheck, ClipboardList } from 'lucide-react'
 import { ModalPerfilPaciente } from '@/components/ModalPerfilPaciente'
+import { ModalEditarCadastroInicial } from '@/components/ModalEditarCadastroInicial'
 
 import { EvaBadge } from '@/components/ReguaEva'
 import { TrajetoriaEvaGrafico } from '@/components/TrajetoriaEvaGrafico'
@@ -167,6 +168,7 @@ export default function PacienteDetalhe() {
   const [mergeModalOpen, setMergeModalOpen] = useState(false)
   const [perfilModalOpen, setPerfilModalOpen] = useState(false)
   const [perfilEdicaoModalOpen, setPerfilEdicaoModalOpen] = useState(false)
+  const [edicaoCadastroInicialOpen, setEdicaoCadastroInicialOpen] = useState(false)
   const [paciente, setPaciente] = useState<PacienteRecord | null>(null)
   const [timeline, setTimeline] = useState<TimelineRecord[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
@@ -290,6 +292,24 @@ export default function PacienteDetalhe() {
     setPerfilModalOpen(false)
     setPerfilEdicaoModalOpen(true)
     trocarSecaoPrincipal('dados')
+  }
+
+  // Botão EDITAR: abre a janela rápida do formulário de cadastro inicial
+  // (pré-cadastro/anamnese preenchido pelo próprio paciente).
+  const abrirEdicaoCadastroInicial = () => {
+    if (dadosPessoaisSujos) {
+      setAbaPendente('dados')
+      setPerfilModalOpen(false)
+      return
+    }
+    setPerfilModalOpen(false)
+    setEdicaoCadastroInicialOpen(true)
+  }
+
+  const aoSalvarCadastroInicial = (atualizado: PacienteRecord) => {
+    setPaciente(atualizado)
+    sincronizarEstadosDePaciente(atualizado)
+    dadosIniciaisRef.current = montarSnapshotDadosPessoais(atualizado)
   }
 
   const sincronizarEstadosDePaciente = (p: PacienteRecord) => {
@@ -1604,12 +1624,22 @@ export default function PacienteDetalhe() {
         <div className="mt-4">
           <TabsContent value="dados" className="pt-0">
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-sm max-w-2xl">
-              <h3 className="text-lg font-bold text-gray-900 mb-1">Dados Cadastrais</h3>
-              <p className="text-xs text-gray-400 mb-6">
-                Atualize as informações cadastrais do paciente.
-              </p>
-
-              <form onSubmit={handleSaveDadosPessoais} className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-1">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">Dados Cadastrais</h3>
+                  <p className="text-xs text-gray-400">
+                    Atualize as informações cadastrais do paciente.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => setEdicaoCadastroInicialOpen(true)}
+                  className="bg-[#1E2530] hover:bg-[#2C3848] text-white font-bold rounded-xl h-10 px-4 text-xs shadow-sm flex items-center gap-1.5 shrink-0"
+                >
+                  <ClipboardList className="h-4 w-4" /> EDITAR CADASTRO INICIAL
+                </Button>
+              </div>
+              <form onSubmit={handleSaveDadosPessoais} className="space-y-4 mt-6">
                 {dadosPessoaisSujos && (
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -1999,6 +2029,17 @@ export default function PacienteDetalhe() {
           onOpenChange={setPerfilModalOpen}
           paciente={paciente}
           onEditar={abrirEdicaoPerfil}
+          onEditarCadastroInicial={abrirEdicaoCadastroInicial}
+        />
+      )}
+
+      {/* Modal Editar Cadastro Inicial (pré-cadastro/anamnese) */}
+      {paciente && (
+        <ModalEditarCadastroInicial
+          open={edicaoCadastroInicialOpen}
+          onOpenChange={setEdicaoCadastroInicialOpen}
+          paciente={paciente}
+          onSaved={aoSalvarCadastroInicial}
         />
       )}
     </div>
