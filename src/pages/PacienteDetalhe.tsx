@@ -807,6 +807,43 @@ export default function PacienteDetalhe() {
           </div>
         </div>
 
+        {/* Régua de navegação principal (5 seções) — posicionada
+          imediatamente após os botões de ação e ANTES dos banners
+          de Pré-cadastro / Anamnese Inicial */}
+        <div
+          className="mt-6 bg-white rounded-2xl p-1.5 border border-[#E3C89A]/60 shadow-xs flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label="Seção do prontuário"
+        >
+          {ITENS_REGUA.map(({ valor, rotulo, icone: Icone }) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={secaoPrincipal === valor}
+              onClick={() => trocarSecaoPrincipal(valor)}
+              className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-3 sm:px-4 text-xs sm:text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A46A] focus-visible:ring-offset-2 ${
+                secaoPrincipal === valor
+                  ? 'bg-[#1E2530] text-white shadow-xs'
+                  : 'text-[#5C4033] hover:bg-[#F3EAD9]'
+              }`}
+            >
+              <Icone className="h-3.5 w-3.5" />
+              {rotulo}
+              {contagemSecao(valor) > 0 && (
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                    secaoPrincipal === valor
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[#F0E3CC] text-[#8C6527]'
+                  }`}
+                >
+                  {contagemSecao(valor)}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
         {/* Banner de Autorização de Ativação para Pacientes em Pré-cadastro */}
         {paciente.status === 'Pré-cadastro' && (
           <div className="mt-6 p-5 rounded-2xl bg-amber-50/90 border-2 border-amber-300 space-y-3.5 shadow-sm">
@@ -981,42 +1018,6 @@ export default function PacienteDetalhe() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Régua de navegação principal (5 seções) — posicionada
-        logo abaixo dos botões de ação e ANTES da Anamnese Inicial */}
-      <div
-        className="mt-6 bg-white rounded-2xl p-1.5 border border-[#E3C89A]/60 shadow-xs flex flex-wrap items-center gap-1"
-        role="group"
-        aria-label="Seção do prontuário"
-      >
-        {ITENS_REGUA.map(({ valor, rotulo, icone: Icone }) => (
-          <button
-            key={valor}
-            type="button"
-            aria-pressed={secaoPrincipal === valor}
-            onClick={() => trocarSecaoPrincipal(valor)}
-            className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-3 sm:px-4 text-xs sm:text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A46A] focus-visible:ring-offset-2 ${
-              secaoPrincipal === valor
-                ? 'bg-[#1E2530] text-white shadow-xs'
-                : 'text-[#5C4033] hover:bg-[#F3EAD9]'
-            }`}
-          >
-            <Icone className="h-3.5 w-3.5" />
-            {rotulo}
-            {contagemSecao(valor) > 0 && (
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                  secaoPrincipal === valor
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#F0E3CC] text-[#8C6527]'
-                }`}
-              >
-                {contagemSecao(valor)}
-              </span>
-            )}
-          </button>
-        ))}
       </div>
 
       {/* Conteúdo da régua principal */}
