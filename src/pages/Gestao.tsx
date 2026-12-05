@@ -48,6 +48,7 @@ import {
   removerVinculo,
   VinculoPacienteRecord,
 } from '@/services/gestao'
+import { normalizarIdAgendaGoogle } from '@/components/AgendasGoogleProfissionais'
 
 type TabKey = 'usuarios' | 'designacoes' | 'acesso' | 'relatorios' | 'presencas'
 
@@ -96,6 +97,8 @@ export default function Gestao() {
   const [fSenha, setFSenha] = useState('')
   const [fPerfil, setFPerfil] = useState<'adm' | 'secretaria' | 'profissional'>('profissional')
   const [fEspecialidade, setFEspecialidade] = useState('Fisioterapia')
+  // ID da agenda Google do profissional (aceita ID puro ou URL/iframe de embed).
+  const [fAgendaGoogle, setFAgendaGoogle] = useState('')
   const [salvando, setSalvando] = useState(false)
   // Após CRIAR um usuário, o modal reabre em modo EDIÇÃO para permitir
   // designar pacientes de imediato (vínculo só faz sentido com usuário salvo).
@@ -153,6 +156,7 @@ export default function Gestao() {
     setFSenha('')
     setFPerfil('profissional')
     setFEspecialidade('Fisioterapia')
+    setFAgendaGoogle('')
     setModalOpen(true)
   }
 
@@ -169,6 +173,7 @@ export default function Gestao() {
           : 'adm',
     )
     setFEspecialidade(u.especialidade || 'Fisioterapia')
+    setFAgendaGoogle(u.google_agenda_id || '')
     setModalOpen(true)
   }
 
@@ -200,6 +205,7 @@ export default function Gestao() {
           ...(fNome.trim() ? { name: fNome.trim() } : {}),
           role: fPerfil,
           especialidade: fEspecialidade,
+          google_agenda_id: normalizarIdAgendaGoogle(fAgendaGoogle),
           ...(fSenha ? { password: fSenha, passwordConfirm: fSenha } : {}),
         })
         toast({ title: 'Usuário atualizado!' })
@@ -212,6 +218,7 @@ export default function Gestao() {
           role: fPerfil,
           especialidade: fEspecialidade,
           access_status: 'approved',
+          google_agenda_id: normalizarIdAgendaGoogle(fAgendaGoogle),
         })
         toast({ title: 'Usuário criado!', description: `${fNome.trim()} já pode fazer login.` })
         // Após CRIAR, reabre o modal em modo EDIÇÃO para designar pacientes
@@ -570,6 +577,24 @@ export default function Gestao() {
                 </Select>
               </div>
             </div>
+          </div>
+
+          {/* Agenda Google do profissional (ID puro ou URL/iframe de embed — salva normalizado) */}
+          <div className="space-y-1.5">
+            <Label htmlFor="agenda-google-id">Agenda do Google (opcional)</Label>
+            <Input
+              id="agenda-google-id"
+              value={fAgendaGoogle}
+              onChange={(e) => setFAgendaGoogle(e.target.value)}
+              placeholder="ID da agenda ou URL de incorporação (ex.: 71cjmv...@group.calendar.google.com)"
+              className="rounded-xl"
+              autoComplete="off"
+            />
+            <p className="text-[11px] text-gray-400">
+              Cole o ID da agenda ou o código de incorporação do Google Agenda — o app extrai e
+              salva o ID puro. Ela aparece na página Agenda (profissional vê a própria; ADM e
+              Secretária alternam entre todas).
+            </p>
           </div>
 
           {/* Pacientes designados (só na edição — vínculo precisa do usuário já salvo) */}

@@ -87,6 +87,8 @@ export interface UserRecord {
   name?: string
   avatar?: string
   calendar_token?: string
+  /** ID puro da agenda do Google do profissional (migration 0087). */
+  google_agenda_id?: string
   access_status?: AccessStatus
   role?: UserRole
   especialidade?: Especialidade | 'Geral' | string

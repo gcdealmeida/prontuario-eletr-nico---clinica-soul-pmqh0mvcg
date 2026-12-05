@@ -20,7 +20,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após conectar com sucesso (não na desconexão). */
+  /** Chamado após conectar (retorno do consentimento) para recarregar dados da tela. */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -54,7 +54,13 @@ export function ConnectorButton({
     const refresh = () => {
       listConnectors()
         .then((all) => {
-          if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+          if (!cancelled) {
+            const next = all.find((c) => c.toolkit === toolkit)?.status ?? null
+            setStatus((prev) => {
+              if (next === 'connected' && prev !== 'connected') onConnected?.()
+              return next
+            })
+          }
         })
         .catch(() => {
           // The next click or load reports it; a background refresh must not.
@@ -65,7 +71,7 @@ export function ConnectorButton({
       cancelled = true
       window.removeEventListener('focus', refresh)
     }
-  }, [toolkit])
+  }, [toolkit, onConnected])
 
   const onClick = async () => {
     setBusy(true)
@@ -77,8 +83,6 @@ export function ConnectorButton({
         setStatus('not_connected')
       } else {
         await connect(toolkit)
-        setStatus('connected')
-        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

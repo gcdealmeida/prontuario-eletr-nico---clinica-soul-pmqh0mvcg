@@ -13,6 +13,8 @@ export interface UserCreatePayload {
   role: 'adm' | 'secretaria' | 'profissional'
   especialidade?: string
   access_status?: 'approved' | 'pending'
+  /** ID puro da agenda do Google do profissional (migration 0087). */
+  google_agenda_id?: string
 }
 
 export interface VinculoPacienteRecord {
@@ -54,7 +56,11 @@ export async function criarUsuario(payload: UserCreatePayload): Promise<UserReco
 /** Atualiza dados de um usuário (nome, perfil, especialidade, status). */
 export async function atualizarUsuario(
   id: string,
-  data: Partial<Pick<UserCreatePayload, 'name' | 'role' | 'especialidade' | 'access_status'>> & {
+  data: Partial<
+    Pick<UserCreatePayload, 'name' | 'role' | 'especialidade' | 'access_status'> & {
+      google_agenda_id?: string
+    }
+  > & {
     password?: string
     passwordConfirm?: string
   },

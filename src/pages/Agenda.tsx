@@ -29,6 +29,7 @@ import {
 import { getConsultas, updateConsulta } from '@/services/consultas'
 import { CartaoGoogleAgenda } from '@/components/CartaoGoogleAgenda'
 import { CartaoAniversariosGoogle } from '@/components/CartaoAniversariosGoogle'
+import AgendasGoogleProfissionais from '@/components/AgendasGoogleProfissionais'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { useEventosGoogle } from '@/hooks/useEventosGoogle'
 import { ModalSincronizacaoIcs } from '@/components/ModalSincronizacaoIcs'
@@ -39,10 +40,12 @@ import type { ConsultaRecord, Especialidade, StatusConsulta } from '@/types/data
 import { ESPECIALIDADE_COLORS, formatHoraPTBR, formatDataPTBR, getInitials } from '@/lib/constants'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
 
 export default function Agenda() {
   const navigate = useNavigate()
   const { toast } = useToast()
+  const { isAdmin } = useAuth()
 
   const [currentDate, setCurrentDate] = useState<Date>(new Date())
   const [viewMode, setViewMode] = useState<'dia' | 'semana'>('dia')
@@ -295,6 +298,9 @@ export default function Agenda() {
         <CartaoGoogleAgenda aoMudarConexao={recarregarGoogle} />
         <CartaoAniversariosGoogle aoMudarConexao={recarregarGoogle} />
       </div>
+
+      {/* Agendas Google dos profissionais incorporadas (cada profissional tem a própria; ADM/Secretária alternam) */}
+      <AgendasGoogleProfissionais podeAlternar={isAdmin} />
 
       {/* Erro/aviso da integração Google */}
       {erroGoogle && (
