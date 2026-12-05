@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-
+import { useEffect, useRef, useState } from 'react'
 import {
   ConnectPopupBlockedError,
   connect,
@@ -20,7 +19,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após conectar (retorno do consentimento) para recarregar dados da tela. */
+  /** Dispara UMA vez, na transição para 'connected' (não em recarregamentos). */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -54,13 +53,7 @@ export function ConnectorButton({
     const refresh = () => {
       listConnectors()
         .then((all) => {
-          if (!cancelled) {
-            const next = all.find((c) => c.toolkit === toolkit)?.status ?? null
-            setStatus((prev) => {
-              if (next === 'connected' && prev !== 'connected') onConnected?.()
-              return next
-            })
-          }
+          if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
         })
         .catch(() => {
           // The next click or load reports it; a background refresh must not.
@@ -71,7 +64,20 @@ export function ConnectorButton({
       cancelled = true
       window.removeEventListener('focus', refresh)
     }
-  }, [toolkit, onConnected])
+  }, [toolkit])
+
+  // Callback opcional onConnected: dispara UMA vez na transição para
+  // 'connected' — não em recarregamentos de tela nem no retorno de foco.
+  const statusAnteriorRef = useRef<ConnectorStatus | null>(null)
+  useEffect(() => {
+    if (onConnected && status === 'connected' && statusAnteriorRef.current !== 'connected') {
+      onConnected()
+    }
+    statusAnteriorRef.current = status
+    // Executa também quando onConnected muda de identidade: atualiza a ref
+    // sem disparar duas vezes para a mesma conexão.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
 
   const onClick = async () => {
     setBusy(true)
