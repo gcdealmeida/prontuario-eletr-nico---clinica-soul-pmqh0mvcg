@@ -50,7 +50,6 @@ import Gestao from '@/pages/Gestao'
 import PainelAtendimento from '@/pages/atendimento/PainelAtendimento'
 import Pacientes from '@/pages/Pacientes'
 import PacienteDetalhe from '@/pages/PacienteDetalhe'
-import Agenda from '@/pages/Agenda'
 import Presencas from '@/pages/Presencas'
 import FrequenciaAtendimentos from '@/pages/FrequenciaAtendimentos'
 import { isGestorRole } from '@/lib/roles'
@@ -170,7 +169,8 @@ const router = createBrowserRouter(
             path="/pacientes/:id/dados"
             element={<Navigate to="..?tab=dados" replace relative="path" />}
           />
-          <Route path="/agenda" element={<Agenda />} />
+          {/* /agenda foi descontinuada: cai no 404 (sem redirecionamento para
+              não sugerir que a funcionalidade continua existindo). */}
           {/* /presencas: rota com ProtectedRoute apenas — a própria página é uma
               fachada por papel (v0.0.139): gestor → /gestao?tab=presencas (painel
               completo movido para a aba Presenças da Gestão); profissional →

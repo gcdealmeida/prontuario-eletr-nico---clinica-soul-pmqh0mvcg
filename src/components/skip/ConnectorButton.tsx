@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,19 +15,12 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
-  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
-  /** Disparado UMA vez quando o status transita para 'connected' (retorno do consentimento). */
-  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
-  // Última transição para 'connected': dispara onConnected uma única vez.
-  const statusAnterior = useRef<ConnectorStatus | null>(null)
-  const onConnectedRef = useRef(onConnected)
-  onConnectedRef.current = onConnected
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
@@ -50,15 +43,6 @@ export function ConnectorButton({
       cancelled = true
     }
   }, [toolkit])
-
-  // Transição para 'connected' (retorno do consentimento ou refresh no foco):
-  // avisa o dono da tela uma única vez — nunca no carregamento inicial.
-  useEffect(() => {
-    if (status === 'connected' && statusAnterior.current !== null) {
-      onConnectedRef.current?.()
-    }
-    statusAnterior.current = status
-  }, [status])
 
   // Back from the consent window (a framed app connects in a new one): refresh
   // the status in place, without resetting it, so the button shows the change.

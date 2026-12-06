@@ -9,17 +9,14 @@ import {
   Menu,
   X,
   Plus,
-  Search,
   Bell,
   LogOut,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
-  CalendarCheck2,
   Settings2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
@@ -111,7 +108,6 @@ export default function Layout() {
   const navItems = [
     { name: 'Painel', path: '/painel', icon: Home },
     { name: 'Pacientes', path: '/pacientes', icon: Users },
-    { name: 'Agenda', path: '/agenda', icon: Calendar },
     /* Painel administrativo de Presenças foi embutido na aba Presenças da
        Gestão (/gestao?tab=presencas) — item removido do menu lateral.
        O profissional segue com a visão individual em /presencas (fachada). */
@@ -146,7 +142,6 @@ export default function Layout() {
     if (path.startsWith('/painel')) return 'Painel'
     if (path.startsWith('/pacientes/') && path !== '/pacientes') return 'Prontuário do Paciente'
     if (path.startsWith('/pacientes')) return 'Pacientes'
-    if (path.startsWith('/agenda')) return 'Agenda de Consultas'
     if (path.startsWith('/frequencia')) return 'Frequência de Atendimentos'
     // /presencas continua existindo como fachada (visão do profissional);
     // o título se mantém para ela e para /gestao?tab=presencas.
@@ -475,20 +470,15 @@ export default function Layout() {
                   <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
                     {/* Alerta de consultas hoje */}
                     {consultasHojeCount > 0 && (
-                      <div
-                        onClick={() => {
-                          setNotifPopoverOpen(false)
-                          navigate('/agenda')
-                        }}
-                        className="p-3 bg-amber-50/60 hover:bg-amber-50 transition-colors cursor-pointer flex items-start gap-3"
-                      >
+                      <div className="p-3 bg-amber-50/60 flex items-start gap-3">
                         <div className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
                           <Calendar className="h-4 w-4" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-amber-900">Agenda do Dia</p>
+                          <p className="text-xs font-bold text-amber-900">Consultas de Hoje</p>
                           <p className="text-[11px] text-amber-700">
-                            Você tem {consultasHojeCount} consulta(s) programada(s) para hoje.
+                            Você tem {consultasHojeCount} consulta(s) programada(s) para hoje. Veja
+                            a lista completa no Painel.
                           </p>
                         </div>
                       </div>

@@ -514,10 +514,7 @@ export default function Dashboard() {
           {/* 4 Cards de Métricas Pessoais do Profissional */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-5">
             {/* Card 1: Minhas Consultas Hoje */}
-            <div
-              onClick={() => navigate('/agenda')}
-              className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer group"
-            >
+            <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#73574A]">
                   Minhas Consultas Hoje
@@ -530,7 +527,7 @@ export default function Dashboard() {
                 <span className="text-3xl font-bold font-serif text-[#4A322A]">
                   {minhasConsultasHoje.length}
                 </span>
-                <span className="text-xs text-[#B87355] font-semibold">Ver minha agenda →</span>
+                <span className="text-xs text-[#B87355] font-semibold">Hoje</span>
               </div>
               <p className="text-xs text-gray-400 mt-1">Seus atendimentos programados para hoje</p>
             </div>
@@ -680,14 +677,6 @@ export default function Dashboard() {
                       </p>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate('/agenda')}
-                    className="text-xs text-[#8C6527] hover:text-[#5C4033] hover:bg-[#FAF4EA] rounded-lg"
-                  >
-                    Abrir Minha Agenda <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                  </Button>
                 </div>
 
                 {minhasConsultasHoje.length === 0 ? (
@@ -708,8 +697,7 @@ export default function Dashboard() {
                       return (
                         <div
                           key={c.id}
-                          onClick={() => navigate('/agenda')}
-                          className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:border-[#C9A46A]/60 hover:bg-[#FAF7F1]/60 transition-all cursor-pointer group"
+                          className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:border-[#C9A46A]/60 hover:bg-[#FAF7F1]/60 transition-all group"
                         >
                           <div className="flex items-center gap-3">
                             <div className="flex flex-col items-center justify-center px-3 py-1.5 rounded-lg bg-gray-100 text-gray-800 font-bold text-xs min-w-[60px]">
@@ -926,10 +914,7 @@ export default function Dashboard() {
             </div>
 
             {/* Card 2: Consultas Hoje Globais */}
-            <div
-              onClick={() => navigate('/agenda')}
-              className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer group"
-            >
+            <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#73574A]">
                   Consultas Hoje (Clínica)
@@ -942,7 +927,7 @@ export default function Dashboard() {
                 <span className="text-3xl font-bold font-serif text-[#4A322A]">
                   {minhasConsultasHoje.length}
                 </span>
-                <span className="text-xs text-[#B87355] font-semibold">Ver grade completa →</span>
+                <span className="text-xs text-[#B87355] font-semibold">Hoje</span>
               </div>
               <p className="text-xs text-gray-400 mt-1">
                 Atendimentos programados para hoje na clínica
@@ -967,10 +952,7 @@ export default function Dashboard() {
             </div>
 
             {/* Card 4: Consultas na Semana */}
-            <div
-              onClick={() => navigate('/agenda')}
-              className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer group"
-            >
+            <div className="bg-white rounded-2xl p-6 border border-[#E9E1D2] shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#73574A]">
                   Consultas na Semana
@@ -1005,14 +987,6 @@ export default function Dashboard() {
                       Consultas de Hoje
                     </h2>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate('/agenda')}
-                    className="text-xs text-[#8C6527] hover:text-[#5C4033] hover:bg-[#FAF4EA] rounded-lg"
-                  >
-                    Abrir Agenda <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                  </Button>
                 </div>
 
                 {minhasConsultasHoje.length === 0 ? (
@@ -1033,8 +1007,7 @@ export default function Dashboard() {
                       return (
                         <div
                           key={c.id}
-                          onClick={() => navigate('/agenda')}
-                          className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:border-gray-200 hover:bg-gray-50/70 transition-all cursor-pointer group"
+                          className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:border-gray-200 hover:bg-gray-50/70 transition-all group"
                         >
                           <div className="flex items-center gap-3">
                             <div className="flex flex-col items-center justify-center px-3 py-1.5 rounded-lg bg-gray-100 text-gray-800 font-bold text-xs min-w-[60px]">
