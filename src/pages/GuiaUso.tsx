@@ -5,7 +5,6 @@ import {
   Plus,
   FileText,
   Users,
-  Calendar,
   BarChart3,
   Home,
   CheckCircle2,
@@ -156,29 +155,6 @@ export default function GuiaUso() {
             </div>
             <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center text-[11px] font-semibold text-[#B87355]">
               Ver Pacientes{' '}
-              <ArrowRight className="h-3 w-3 ml-1 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </div>
-
-          {/* Card 3: Agenda */}
-          <div
-            onClick={() => navigate('/agenda')}
-            className="group bg-white rounded-2xl p-4 border border-[#E9E1D2] shadow-xs hover:shadow-md hover:border-[#C9A46A]/60 transition-all cursor-pointer flex flex-col justify-between"
-          >
-            <div>
-              <div className="h-10 w-10 rounded-xl bg-[#F0F5FA] text-[#3B82F6] border border-[#BFDBFE]/60 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                <Calendar className="h-5 w-5" />
-              </div>
-              <h3 className="font-bold text-sm text-[#4A322A] group-hover:text-[#3B82F6] transition-colors">
-                Agenda
-              </h3>
-              <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-                Grade de agendamentos por especialidade, controle de status (Agendada, Confirmada,
-                Concluída) e filtros por data.
-              </p>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center text-[11px] font-semibold text-[#3B82F6]">
-              Abrir Agenda{' '}
               <ArrowRight className="h-3 w-3 ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </div>
@@ -952,7 +928,7 @@ export default function GuiaUso() {
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 mt-1">
                 Como registrar sessões diárias pelo modelo SOAP e programar tarefas e lembretes
-                automáticos na Agenda Clínica.
+                automáticos na Timeline do paciente.
               </p>
             </div>
 
@@ -1080,7 +1056,7 @@ export default function GuiaUso() {
                 </div>
                 <div className="space-y-1">
                   <h5 className="font-bold text-sm text-[#33221C]">
-                    Botão ALERTA: Lembrete Automático na Agenda
+                    Botão ALERTA: Lembrete Automático na Timeline
                   </h5>
                   <p className="text-xs text-gray-600 leading-relaxed">
                     No topo do prontuário ou em qualquer evolução clínica, clique no botão âmbar{' '}
@@ -1093,50 +1069,27 @@ export default function GuiaUso() {
                     <strong>"Daqui a 30 dias"</strong> (calcula a data automaticamente) ou clique em{' '}
                     <strong>"Data específica"</strong> para escolher o dia e horário exatos.
                     <br />• Ao confirmar, a tarefa é{' '}
-                    <strong>lançada automaticamente na Agenda Clínica</strong> com destaque visual
-                    âmbar e sininho de alerta, além de ser registrada na Timeline do paciente.
+                    <strong>lançada automaticamente na Timeline do paciente</strong> com destaque
+                    visual âmbar e sininho de alerta, ficando visível no prontuário.
                   </p>
                 </div>
               </div>
 
-              {/* Passo 5: Sincronização Google Agenda Bidirecional (Entrada e Saída) */}
+              {/* Passo 5 */}
               <div className="flex gap-4">
                 <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-[#C9A46A] to-[#E9D5B5] text-[#33221C] font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
                   5
                 </div>
                 <div className="space-y-1">
                   <h5 className="font-bold text-sm text-[#33221C]">
-                    Sincronização com Google Agenda (Importação Secreta e Feed de Saída)
+                    Consultas e Alertas no Seu Celular
                   </h5>
                   <p className="text-xs text-gray-600 leading-relaxed">
-                    A Agenda do Sistema SOUL oferece duas formas complementares de integração com o
-                    Google Calendar, sem exigir senhas ou OAuth:
-                    <br />• <strong>
-                      A. Importar Google para o SOUL (Entrada Automática):
-                    </strong> Na
-                    tela <strong>Agenda</strong>, clique em{' '}
-                    <strong>"Sincronizar com Google Agenda"</strong> → aba{' '}
-                    <em>"Importar Google para SOUL"</em>. Cole o seu{' '}
-                    <em>Endereço secreto em formato iCal</em> do Google Agenda. O sistema baixa seus
-                    compromissos externos imediatamente e os sincroniza automaticamente a cada 15
-                    minutos em segundo plano (via rotina cron do servidor). Eles aparecem destacados
-                    com o selo dourado <strong>Google</strong> em modo <em>somente leitura</em>,
-                    permitindo que você visualize todos os seus compromissos pessoais e
-                    profissionais em um só lugar sem alterar as consultas da clínica.
-                    <br />• <strong>Como obter o Endereço Secreto no Google Calendar:</strong>{' '}
-                    Acesse <code>calendar.google.com</code> pelo computador → Configurações (ícone
-                    de engrenagem) → selecione seu calendário principal na barra lateral → role até{' '}
-                    <strong>"Integrar calendário"</strong> → copie o{' '}
-                    <strong>"Endereço secreto em formato iCal"</strong> (não o público).
-                    <br />• <strong>B. Exportar SOUL para seu Celular (Saída):</strong> Na aba{' '}
-                    <em>"Exportar SOUL para Celular"</em>, copie o seu link de feed .ics pessoal
-                    gerado pelo servidor SOUL e adicione-o no Google Agenda em{' '}
-                    <em>"Outros calendários → Do URL"</em> para acompanhar consultas e alertas de
-                    reavaliação no celular.
-                    <br />• <strong>Diferença prática:</strong> A importação traz seus compromissos
-                    do Google Agenda para dentro da tela de Agenda do SOUL a cada 15 min; a
-                    exportação leva as consultas criadas na SOUL para o app do Google Agenda no seu
-                    celular.
+                    • <strong>Consultas:</strong> utilize o botão <strong>"Nova Consulta"</strong>{' '}
+                    no topo do app para agendar atendimentos. Cada consulta fica registrada no
+                    painel e na Timeline do paciente.
+                    <br />• <strong>Alertas de reavaliação:</strong> os lembretes criados com o
+                    botão ALERTA aparecem na Timeline do paciente e no sino de notificações do app.
                   </p>
                 </div>
               </div>
@@ -2715,38 +2668,6 @@ export default function GuiaUso() {
                   (o sistema redireciona automaticamente para a aba de evoluções do histórico do
                   paciente). Ao assinar a evolução, o lançamento na lista de Presenças é gerado de
                   forma 100% automática!
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem
-                value="faq-7-ics"
-                className="border border-[#E9E1D2] rounded-2xl px-4 py-1"
-              >
-                <AccordionTrigger className="text-sm font-bold text-[#4A322A] hover:no-underline hover:text-[#8C6527]">
-                  Como funciona a sincronização entre o Google Agenda e o Sistema SOUL?
-                </AccordionTrigger>
-                <AccordionContent className="text-xs text-gray-600 leading-relaxed">
-                  Você conta com duas funções distintas e independentes no modal da Agenda:
-                  <br />
-                  <strong>1. Como lançar minha Google Agenda automaticamente aqui dentro?</strong>
-                  <br />
-                  Basta obter o seu <em>"Endereço secreto em formato iCal"</em> no Google Calendar
-                  (Configurações → Integrar calendário) e colar na aba{' '}
-                  <strong>"Importar Google para SOUL"</strong>. O servidor do app fará a importação
-                  imediata de todos os eventos e continuará buscando alterações a cada 15 minutos
-                  automaticamente. Na grade de horários, esses eventos ganham identificação visual
-                  própria (badge Google e cor dourada suave) e não interferem no prontuário nem nos
-                  pacientes clínicos.
-                  <br />
-                  <br />
-                  <strong>
-                    2. Como ver os pacientes da SOUL no meu aplicativo de calendário do celular?
-                  </strong>
-                  <br />
-                  Basta copiar o <em>Link Pessoal de Feed de Saída (.ics)</em> na aba{' '}
-                  <strong>"Exportar SOUL para Celular"</strong> e colá-lo no Google Agenda (opção{' '}
-                  <em>"Outros calendários → Do URL"</em>). O Google Agenda cuidará de exibir suas
-                  consultas e alertas de reavaliação da clínica diretamente no seu smartphone.
                 </AccordionContent>
               </AccordionItem>
 

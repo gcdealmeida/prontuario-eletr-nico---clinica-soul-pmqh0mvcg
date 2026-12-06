@@ -309,8 +309,7 @@ export default function Pacientes() {
       }
 
       if (editingPaciente) {
-        const nascimentoAntes = editingPaciente.data_nascimento?.slice(0, 10) || ''
-        const atualizado = await updatePaciente(editingPaciente.id, payload)
+        await updatePaciente(editingPaciente.id, payload)
         toast({
           title: 'Paciente atualizado!',
           description: 'As alterações foram salvas com sucesso.',

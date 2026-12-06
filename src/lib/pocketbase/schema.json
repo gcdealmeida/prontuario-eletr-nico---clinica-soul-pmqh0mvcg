@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T09:49:41.496Z",
+  "generatedAt": "2026-12-06T10:06:19.031Z",
   "collections": [
     {
       "name": "users",
@@ -88,12 +88,6 @@
           "required": false,
           "system": false,
           "selectValues": ["admin", "adm", "secretaria", "professional", "profissional", "cliente"]
-        },
-        {
-          "name": "google_agenda_id",
-          "type": "text",
-          "required": false,
-          "system": false
         }
       ],
       "indexes": [

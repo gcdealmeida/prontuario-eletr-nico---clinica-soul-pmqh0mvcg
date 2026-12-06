@@ -20,10 +20,6 @@ import {
 import { getAllPacientes } from '@/services/pacientes'
 import { createConsulta, updateConsulta } from '@/services/consultas'
 import { createTimelineEvent } from '@/services/avaliacoes'
-import {
-  espelharConsultaNoGoogle,
-  espelharEdicaoConsultaNoGoogle,
-} from '@/lib/googleAgendaConnector'
 import type { ConsultaRecord, PacienteRecord, Especialidade } from '@/types/database'
 import { useToast } from '@/hooks/use-toast'
 import { Calendar, Clock, Loader2, User } from 'lucide-react'
@@ -34,10 +30,8 @@ interface NovaConsultaModalProps {
   onSuccess?: () => void
   defaultPacienteId?: string
   defaultEspecialidade?: Especialidade
-  /** Consulta existente: o modal passa a EDITAR (e reespelhar no Google). */
+  /** Consulta existente: o modal passa a EDITAR. */
   consulta?: ConsultaRecord | null
-  /** Rótulo opcional mostrado no rodapé ("copiada para a agenda de X"). */
-  nomeAgendaVisivel?: string
 }
 
 export function NovaConsultaModal({
@@ -47,7 +41,6 @@ export function NovaConsultaModal({
   defaultPacienteId,
   defaultEspecialidade,
   consulta = null,
-  nomeAgendaVisivel,
 }: NovaConsultaModalProps) {
   const { toast } = useToast()
   const [pacientes, setPacientes] = useState<PacienteRecord[]>([])
@@ -139,11 +132,9 @@ export function NovaConsultaModal({
         ? `${paciente.nome} · ${especialidade}`
         : `Consulta de ${especialidade}`
 
-      let salva: ConsultaRecord
-
       if (consulta) {
-        // EDIÇÃO: atualiza a consulta e reespelha no Google quando já houver vínculo.
-        salva = await updateConsulta(consulta.id, {
+        // EDIÇÃO: atualiza a consulta existente (somente interno).
+        await updateConsulta(consulta.id, {
           paciente_id: pacienteId,
           especialidade,
           data_hora: dataHoraIso,
@@ -151,53 +142,13 @@ export function NovaConsultaModal({
           notas,
         })
 
-        if (consulta.google_event_uid) {
-          const espelho = await espelharEdicaoConsultaNoGoogle(consulta.google_event_uid, {
-            titulo: tituloConsulta,
-            descricao: notas || undefined,
-            inicio: new Date(dataHoraIso),
-            fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
-          })
-          if (espelho.erro) {
-            toast({
-              title: 'Consulta salva, mas o Google Agenda não foi atualizado',
-              description: `${espelho.erro} A consulta já está atualizada aqui no sistema; você pode tentar editar de novo mais tarde.`,
-              variant: 'destructive',
-            })
-          }
-        } else {
-          // Sem vínculo ainda (espelho da criação falhou ou conta conectada
-          // depois): tenta CRIAR o evento agora e salva o vínculo. Falha não
-          // impede o salvamento interno.
-          const espelho = await espelharConsultaNoGoogle({
-            titulo: tituloConsulta,
-            descricao: notas || undefined,
-            inicio: new Date(dataHoraIso),
-            fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
-          })
-          if (espelho.ok && espelho.google_event_id) {
-            await updateConsulta(consulta.id, {
-              google_event_uid: espelho.google_event_id,
-            }).catch(() => {})
-          } else if (espelho.erro) {
-            toast({
-              title: 'Consulta salva, mas o Google Agenda não foi atualizado',
-              description: `${espelho.erro} A consulta já está atualizada aqui no sistema; você pode tentar editar de novo mais tarde.`,
-              variant: 'destructive',
-            })
-          }
-        }
-
         toast({
           title: 'Consulta atualizada!',
-          description: 'As alterações foram salvas na agenda.',
+          description: 'As alterações foram salvas com sucesso.',
         })
       } else {
-        // CRIAÇÃO: grava a consulta e DEPOIS tenta criar o evento no Google.
-        // Falha na escrita ao Google NUNCA impede o salvamento interno: a
-        // consulta já está salva quando o espelho é tentado; o aviso traz a
-        // causa e a opção de tentar de novo (editando a consulta).
-        salva = await createConsulta({
+        // CRIAÇÃO: grava a consulta apenas no sistema.
+        await createConsulta({
           paciente_id: pacienteId,
           especialidade,
           data_hora: dataHoraIso,
@@ -206,27 +157,7 @@ export function NovaConsultaModal({
           notas,
         })
 
-        const espelho = await espelharConsultaNoGoogle({
-          titulo: tituloConsulta,
-          descricao: notas || undefined,
-          inicio: new Date(dataHoraIso),
-          fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
-        })
-
-        if (espelho.ok && espelho.google_event_id) {
-          // Vincula a consulta ao evento do Google (idempotência de edições).
-          await updateConsulta(salva.id, { google_event_uid: espelho.google_event_id }).catch(
-            () => {},
-          )
-        } else if (espelho.erro) {
-          toast({
-            title: 'Consulta salva, mas não foi possível copiar para o Google Agenda',
-            description: `${espelho.erro} A consulta já está salva aqui no sistema — edite-a na agenda para tentar copiar novamente.`,
-            variant: 'destructive',
-          })
-        }
-
-        // Add timeline event
+        // Registra o evento na timeline do paciente.
         await createTimelineEvent({
           paciente_id: pacienteId,
           tipo: 'Consulta',
@@ -238,10 +169,7 @@ export function NovaConsultaModal({
 
         toast({
           title: 'Consulta agendada!',
-          description:
-            espelho.ok === true
-              ? 'A consulta foi cadastrada e copiada para o seu Google Agenda.'
-              : 'A consulta foi cadastrada com sucesso na agenda.',
+          description: 'A consulta foi cadastrada com sucesso.',
         })
       }
 
@@ -271,12 +199,6 @@ export function NovaConsultaModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          {nomeAgendaVisivel && (
-            <p className="text-[11px] text-[#8C6527] bg-[#FAF5EE] border border-[#E3C89A]/50 rounded-lg px-2.5 py-1.5">
-              Agenda: {nomeAgendaVisivel} — o compromisso é salvo no sistema e espelhado no Google
-              Agenda da conta conectada.
-            </p>
-          )}
           {/* Paciente */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-gray-700 flex items-center gap-1">

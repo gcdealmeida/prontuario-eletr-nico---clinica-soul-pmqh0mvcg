@@ -686,7 +686,7 @@ export default function Dashboard() {
                       Você não possui consultas agendadas para hoje.
                     </p>
                     <p className="text-xs text-gray-400 mt-1">
-                      Agende um novo atendimento na tela de Agenda ou clique em Nova Avaliação.
+                      Use o botão "Nova Consulta" no topo para agendar ou clique em Nova Avaliação.
                     </p>
                   </div>
                 ) : (
@@ -996,7 +996,7 @@ export default function Dashboard() {
                       Nenhuma consulta agendada para hoje.
                     </p>
                     <p className="text-xs text-gray-400 mt-1">
-                      Agende consultas pelo botão acima ou pela tela de agenda.
+                      Agende consultas pelo botão "Nova Consulta" no topo.
                     </p>
                   </div>
                 ) : (
