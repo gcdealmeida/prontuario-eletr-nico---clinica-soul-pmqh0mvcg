@@ -20,35 +20,28 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Fires once, when the status first transitions to 'connected'. */
+  /** Disparado UMA vez quando o status transita para 'connected' (retorno do consentimento). */
   onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  // Última transição para 'connected': dispara onConnected uma única vez.
+  const statusAnterior = useRef<ConnectorStatus | null>(null)
+  const onConnectedRef = useRef(onConnected)
+  onConnectedRef.current = onConnected
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
-  const statusRef = useRef<ConnectorStatus | null>(null)
-  const onConnectedRef = useRef(onConnected)
-  onConnectedRef.current = onConnected
-
-  const applyStatus = (next: ConnectorStatus | null) => {
-    const previous = statusRef.current
-    statusRef.current = next
-    setStatus(next)
-    if (next === 'connected' && previous !== 'connected') onConnectedRef.current?.()
-  }
 
   useEffect(() => {
     let cancelled = false
     // Another toolkit: forget the previous one's status (the button stays
     // disabled until this one's arrives) so a click can't act on stale state.
-    statusRef.current = null
     setStatus(null)
     setError(null)
     listConnectors()
       .then((all) => {
-        if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+        if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorText(e))
@@ -58,6 +51,15 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
+  // Transição para 'connected' (retorno do consentimento ou refresh no foco):
+  // avisa o dono da tela uma única vez — nunca no carregamento inicial.
+  useEffect(() => {
+    if (status === 'connected' && statusAnterior.current !== null) {
+      onConnectedRef.current?.()
+    }
+    statusAnterior.current = status
+  }, [status])
+
   // Back from the consent window (a framed app connects in a new one): refresh
   // the status in place, without resetting it, so the button shows the change.
   useEffect(() => {
@@ -65,7 +67,7 @@ export function ConnectorButton({
     const refresh = () => {
       listConnectors()
         .then((all) => {
-          if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+          if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
         })
         .catch(() => {
           // The next click or load reports it; a background refresh must not.
@@ -85,7 +87,7 @@ export function ConnectorButton({
     try {
       if (status === 'connected') {
         await disconnect(toolkit)
-        applyStatus('not_connected')
+        setStatus('not_connected')
       } else {
         await connect(toolkit)
       }

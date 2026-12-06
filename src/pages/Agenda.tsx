@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
@@ -29,7 +30,10 @@ import {
 import { getConsultas, updateConsulta } from '@/services/consultas'
 import { CartaoGoogleAgenda } from '@/components/CartaoGoogleAgenda'
 import { CartaoAniversariosGoogle } from '@/components/CartaoAniversariosGoogle'
+import { FaixaEstadoGoogle } from '@/components/FaixaEstadoGoogle'
+import { AgendaGradeMes } from '@/components/AgendaGradeMes'
 import AgendasGoogleProfissionais from '@/components/AgendasGoogleProfissionais'
+import { useProfissionaisAgenda } from '@/hooks/useProfissionaisAgenda'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { useEventosGoogle } from '@/hooks/useEventosGoogle'
 import { ModalSincronizacaoIcs } from '@/components/ModalSincronizacaoIcs'
@@ -48,7 +52,7 @@ export default function Agenda() {
   const { isAdmin } = useAuth()
 
   const [currentDate, setCurrentDate] = useState<Date>(new Date())
-  const [viewMode, setViewMode] = useState<'dia' | 'semana'>('dia')
+  const [viewMode, setViewMode] = useState<'dia' | 'semana' | 'mes'>('dia')
   const [consultas, setConsultas] = useState<ConsultaRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [novaConsultaOpen, setNovaConsultaOpen] = useState(false)
@@ -65,6 +69,18 @@ export default function Agenda() {
 
   // Aniversários dos pacientes (derivados de data_nascimento — automático para novos).
   const { aniversariosDoDia, erro: erroAniversarios } = useAniversarios()
+
+  // Seletor de profissional: ADM/Secretária alternam entre as agendas de todos;
+  // profissional fica travado na própria. Para o gestor, o filtro carrega as
+  // consultas de todos (a agenda interna é da clínica); a agenda do Google
+  // incorporada continua no cartão AgendasGoogleProfissionais, por profissional.
+  const { profissionaisComAgenda, carregando: carregandoProfissionais } =
+    useProfissionaisAgenda(isAdmin)
+  const [profissionalSelecionado, setProfissionalSelecionado] = useState<string>('propria')
+  const nomeProfissionalVisivel =
+    profissionalSelecionado === 'propria'
+      ? 'Minha agenda'
+      : profissionaisComAgenda.find((p) => p.id === profissionalSelecionado)?.name || ''
 
   const fetchConsultasData = async (dateForRange: Date = currentDate) => {
     try {
@@ -105,6 +121,8 @@ export default function Agenda() {
     const next = new Date(currentDate)
     if (viewMode === 'dia') {
       next.setDate(next.getDate() - 1)
+    } else if (viewMode === 'mes') {
+      next.setMonth(next.getMonth() - 1)
     } else {
       next.setDate(next.getDate() - 7)
     }
@@ -115,6 +133,8 @@ export default function Agenda() {
     const next = new Date(currentDate)
     if (viewMode === 'dia') {
       next.setDate(next.getDate() + 1)
+    } else if (viewMode === 'mes') {
+      next.setMonth(next.getMonth() + 1)
     } else {
       next.setDate(next.getDate() + 7)
     }
@@ -151,12 +171,22 @@ export default function Agenda() {
     )
   }
 
-  const consultasDoDia = consultas.filter((c) => {
+  // Deduplicação: consultas internas já espelhadas no Google (google_event_uid)
+  // não podem aparecer duas vezes na grade (uma vez como consulta interna e
+  // outra como evento de leitura do Google).
+  const consultasVisiveis = consultas.filter(
+    (c) => !(c.origem !== 'google' && (c.google_event_uid || '').trim() !== ''),
+  )
+  const eventosGoogleVisiveis = eventosGoogle.filter(
+    (g) => !consultas.some((c) => (c.google_event_uid || '') === g.id.replace(/^google-/, '')),
+  )
+
+  const consultasDoDia = consultasVisiveis.filter((c) => {
     const cDate = new Date(c.data_hora)
     return isSameDay(cDate, currentDate)
   })
 
-  const eventosGoogleDoDia = eventosGoogle.filter((c) => {
+  const eventosGoogleDoDia = eventosGoogleVisiveis.filter((c) => {
     const cDate = new Date(c.data_hora)
     return isSameDay(cDate, currentDate)
   })
@@ -190,14 +220,18 @@ export default function Agenda() {
           month: 'short',
           year: 'numeric',
         })
-      : `Semana de ${weekDays[0].toLocaleDateString('pt-BR', {
-          day: 'numeric',
-          month: 'short',
-        })} a ${weekDays[6].toLocaleDateString('pt-BR', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })}`
+      : viewMode === 'mes'
+        ? currentDate
+            .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+            .replace(/^\w/, (c) => c.toUpperCase())
+        : `Semana de ${weekDays[0].toLocaleDateString('pt-BR', {
+            day: 'numeric',
+            month: 'short',
+          })} a ${weekDays[6].toLocaleDateString('pt-BR', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })}`
 
   return (
     <div className="space-y-6">
@@ -269,29 +303,69 @@ export default function Agenda() {
         </div>
 
         {/* Segmented View Toggle */}
-        <div className="flex items-center bg-gray-100 p-1 rounded-xl self-end sm:self-auto">
-          <button
-            onClick={() => setViewMode('dia')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              viewMode === 'dia'
-                ? 'bg-white text-gray-900 shadow-xs'
-                : 'text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Dia
-          </button>
-          <button
-            onClick={() => setViewMode('semana')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              viewMode === 'semana'
-                ? 'bg-white text-gray-900 shadow-xs'
-                : 'text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Semana
-          </button>
+        <div className="flex items-center gap-3 self-end sm:self-auto">
+          {/* Seletor de profissional (ADM/Secretária): escolhe qual agenda visualizar */}
+          {isAdmin && (profissionaisComAgenda.length > 0 || !carregandoProfissionais) && (
+            <div>
+              <Label htmlFor="select-profissional-agenda" className="sr-only">
+                Profissional
+              </Label>
+              <Select value={profissionalSelecionado} onValueChange={setProfissionalSelecionado}>
+                <SelectTrigger
+                  id="select-profissional-agenda"
+                  className="h-10 w-44 rounded-xl text-xs font-semibold"
+                >
+                  <SelectValue placeholder="Profissional" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="propria">Minha agenda</SelectItem>
+                  {profissionaisComAgenda.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name || p.email || p.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="flex items-center bg-gray-100 p-1 rounded-xl">
+            <button
+              onClick={() => setViewMode('dia')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'dia'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              Dia
+            </button>
+            <button
+              onClick={() => setViewMode('semana')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'semana'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              Semana
+            </button>
+            <button
+              onClick={() => setViewMode('mes')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'mes'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              Mês
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Faixa de estado da integração Google (conexão + espelhamento pendente) */}
+      <FaixaEstadoGoogle aoMudarConexao={recarregarGoogle} />
 
       {/* Cartões de integração Google Agenda: leitura (existente) + escrita de aniversários (conexão da conta do PRÓPRIO usuário) */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -556,12 +630,26 @@ export default function Agenda() {
         </div>
       )}
 
+      {/* VIEW: MÊS */}
+      {viewMode === 'mes' && (
+        <AgendaGradeMes
+          mesReferencia={currentDate}
+          consultas={consultasVisiveis}
+          eventosGoogle={eventosGoogleVisiveis}
+          aniversariosDoDia={aniversariosDoDia}
+          aoAbrirDia={(dia) => {
+            setCurrentDate(dia)
+            setViewMode('dia')
+          }}
+        />
+      )}
+
       {/* VIEW: SEMANA */}
       {viewMode === 'semana' && (
         <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm overflow-x-auto">
           <div className="grid grid-cols-7 min-w-[700px] gap-2 divide-x divide-gray-100">
             {weekDays.map((dayDate) => {
-              const dayConsultas = consultas.filter((c) =>
+              const dayConsultas = consultasVisiveis.filter((c) =>
                 isSameDay(new Date(c.data_hora), dayDate),
               )
               const isToday = isSameDay(dayDate, new Date())
@@ -606,7 +694,9 @@ export default function Agenda() {
                     ) : (
                       [
                         ...dayConsultas,
-                        ...eventosGoogle.filter((g) => isSameDay(new Date(g.data_hora), dayDate)),
+                        ...eventosGoogleVisiveis.filter((g) =>
+                          isSameDay(new Date(g.data_hora), dayDate),
+                        ),
                       ].map((c) => {
                         const isGoogle = c.origem === 'google'
                         const espStyle =
@@ -673,6 +763,7 @@ export default function Agenda() {
         open={novaConsultaOpen}
         onOpenChange={setNovaConsultaOpen}
         onSuccess={() => fetchConsultasData(currentDate)}
+        nomeAgendaVisivel={nomeProfissionalVisivel}
       />
 
       {/* Modal Sincronização Google Agenda (Feed .ics e Importação Secreta) */}

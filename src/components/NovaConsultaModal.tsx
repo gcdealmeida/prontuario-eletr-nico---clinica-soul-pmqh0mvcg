@@ -36,6 +36,8 @@ interface NovaConsultaModalProps {
   defaultEspecialidade?: Especialidade
   /** Consulta existente: o modal passa a EDITAR (e reespelhar no Google). */
   consulta?: ConsultaRecord | null
+  /** Rótulo opcional mostrado no rodapé ("copiada para a agenda de X"). */
+  nomeAgendaVisivel?: string
 }
 
 export function NovaConsultaModal({
@@ -45,6 +47,7 @@ export function NovaConsultaModal({
   defaultPacienteId,
   defaultEspecialidade,
   consulta = null,
+  nomeAgendaVisivel,
 }: NovaConsultaModalProps) {
   const { toast } = useToast()
   const [pacientes, setPacientes] = useState<PacienteRecord[]>([])
@@ -206,7 +209,6 @@ export function NovaConsultaModal({
         const espelho = await espelharConsultaNoGoogle({
           titulo: tituloConsulta,
           descricao: notas || undefined,
->>>>>>>
           inicio: new Date(dataHoraIso),
           fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
         })
@@ -269,6 +271,12 @@ export function NovaConsultaModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          {nomeAgendaVisivel && (
+            <p className="text-[11px] text-[#8C6527] bg-[#FAF5EE] border border-[#E3C89A]/50 rounded-lg px-2.5 py-1.5">
+              Agenda: {nomeAgendaVisivel} — o compromisso é salvo no sistema e espelhado no Google
+              Agenda da conta conectada.
+            </p>
+          )}
           {/* Paciente */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-gray-700 flex items-center gap-1">
