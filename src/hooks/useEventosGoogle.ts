@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext'
  * Sem sessão restaurada ou sem conta Google conectada: lista vazia e SEM erro
  * (o convite para conectar é o cartão "Integração com Google Agenda" acima).
  */
-export function useEventosGoogle(currentDate: Date, viewMode: 'dia' | 'semana') {
+export function useEventosGoogle(currentDate: Date, viewMode: 'dia' | 'semana' | 'mes') {
   const { isAuthenticated, isLoading } = useAuth()
   const [eventos, setEventos] = useState<ConsultaRecord[]>([])
   const [erro, setErro] = useState<string | null>(null)
@@ -41,6 +41,13 @@ export function useEventosGoogle(currentDate: Date, viewMode: 'dia' | 'semana') 
         inicio.setHours(0, 0, 0, 0)
         fim.setTime(inicio.getTime())
         fim.setDate(inicio.getDate() + 6)
+        fim.setHours(23, 59, 59, 999)
+      } else if (viewMode === 'mes') {
+        // Mês completo (1º ao último dia), mesma janela da grade mensal.
+        inicio.setDate(1)
+        inicio.setHours(0, 0, 0, 0)
+        fim.setTime(inicio.getTime())
+        fim.setMonth(fim.getMonth() + 1, 0)
         fim.setHours(23, 59, 59, 999)
       } else {
         inicio.setHours(0, 0, 0, 0)

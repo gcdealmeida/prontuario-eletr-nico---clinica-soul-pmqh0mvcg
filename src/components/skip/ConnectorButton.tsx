@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,26 +15,40 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Fires once, when the status first transitions to 'connected'. */
+  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
+  const statusRef = useRef<ConnectorStatus | null>(null)
+  const onConnectedRef = useRef(onConnected)
+  onConnectedRef.current = onConnected
+
+  const applyStatus = (next: ConnectorStatus | null) => {
+    const previous = statusRef.current
+    statusRef.current = next
+    setStatus(next)
+    if (next === 'connected' && previous !== 'connected') onConnectedRef.current?.()
+  }
 
   useEffect(() => {
     let cancelled = false
     // Another toolkit: forget the previous one's status (the button stays
     // disabled until this one's arrives) so a click can't act on stale state.
+    statusRef.current = null
     setStatus(null)
     setError(null)
     listConnectors()
       .then((all) => {
-        if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+        if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorText(e))
@@ -51,7 +65,7 @@ export function ConnectorButton({
     const refresh = () => {
       listConnectors()
         .then((all) => {
-          if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+          if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
         })
         .catch(() => {
           // The next click or load reports it; a background refresh must not.
@@ -71,7 +85,7 @@ export function ConnectorButton({
     try {
       if (status === 'connected') {
         await disconnect(toolkit)
-        setStatus('not_connected')
+        applyStatus('not_connected')
       } else {
         await connect(toolkit)
       }

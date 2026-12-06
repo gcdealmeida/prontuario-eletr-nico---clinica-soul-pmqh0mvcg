@@ -162,6 +162,27 @@ export function NovaConsultaModal({
               variant: 'destructive',
             })
           }
+        } else {
+          // Sem vínculo ainda (espelho da criação falhou ou conta conectada
+          // depois): tenta CRIAR o evento agora e salva o vínculo. Falha não
+          // impede o salvamento interno.
+          const espelho = await espelharConsultaNoGoogle({
+            titulo: tituloConsulta,
+            descricao: notas || undefined,
+            inicio: new Date(dataHoraIso),
+            fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
+          })
+          if (espelho.ok && espelho.google_event_id) {
+            await updateConsulta(consulta.id, {
+              google_event_uid: espelho.google_event_id,
+            }).catch(() => {})
+          } else if (espelho.erro) {
+            toast({
+              title: 'Consulta salva, mas o Google Agenda não foi atualizado',
+              description: `${espelho.erro} A consulta já está atualizada aqui no sistema; você pode tentar editar de novo mais tarde.`,
+              variant: 'destructive',
+            })
+          }
         }
 
         toast({
@@ -185,6 +206,7 @@ export function NovaConsultaModal({
         const espelho = await espelharConsultaNoGoogle({
           titulo: tituloConsulta,
           descricao: notas || undefined,
+>>>>>>>
           inicio: new Date(dataHoraIso),
           fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
         })
