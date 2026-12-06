@@ -18,10 +18,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getAllPacientes } from '@/services/pacientes'
-import { createConsulta } from '@/services/consultas'
+import { createConsulta, updateConsulta } from '@/services/consultas'
 import { createTimelineEvent } from '@/services/avaliacoes'
-import { espelharConsultaNoGoogle } from '@/lib/googleAgendaConnector'
-import type { PacienteRecord, Especialidade } from '@/types/database'
+import {
+  espelharConsultaNoGoogle,
+  espelharEdicaoConsultaNoGoogle,
+} from '@/lib/googleAgendaConnector'
+import type { ConsultaRecord, PacienteRecord, Especialidade } from '@/types/database'
 import { useToast } from '@/hooks/use-toast'
 import { Calendar, Clock, Loader2, User } from 'lucide-react'
 
@@ -31,6 +34,8 @@ interface NovaConsultaModalProps {
   onSuccess?: () => void
   defaultPacienteId?: string
   defaultEspecialidade?: Especialidade
+  /** Consulta existente: o modal passa a EDITAR (e reespelhar no Google). */
+  consulta?: ConsultaRecord | null
 }
 
 export function NovaConsultaModal({
@@ -39,6 +44,7 @@ export function NovaConsultaModal({
   onSuccess,
   defaultPacienteId,
   defaultEspecialidade,
+  consulta = null,
 }: NovaConsultaModalProps) {
   const { toast } = useToast()
   const [pacientes, setPacientes] = useState<PacienteRecord[]>([])
@@ -54,13 +60,17 @@ export function NovaConsultaModal({
   const [duracao, setDuracao] = useState<string>('45')
   const [notas, setNotas] = useState<string>('')
 
+  const modoEdicao = !!consulta
+
   useEffect(() => {
     if (open) {
       setLoadingPacientes(true)
       getAllPacientes()
         .then((res) => {
           setPacientes(res)
-          if (defaultPacienteId) {
+          if (consulta) {
+            setPacienteId(consulta.paciente_id || defaultPacienteId || '')
+          } else if (defaultPacienteId) {
             setPacienteId(defaultPacienteId)
           } else if (res.length > 0 && !pacienteId) {
             setPacienteId(res[0].id)
@@ -68,18 +78,34 @@ export function NovaConsultaModal({
         })
         .finally(() => setLoadingPacientes(false))
 
-      if (defaultEspecialidade) {
-        setEspecialidade(defaultEspecialidade)
+      if (consulta) {
+        // Edição: pré-preenche com o que a consulta já tem.
+        const d = new Date(consulta.data_hora)
+        const yyyy = d.getFullYear()
+        const mm = String(d.getMonth() + 1).padStart(2, '0')
+        const dd = String(d.getDate()).padStart(2, '0')
+        setData(`${yyyy}-${mm}-${dd}`)
+        setHora(
+          `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+        )
+        setEspecialidade(consulta.especialidade)
+        setDuracao(String(consulta.duracao_min || 45))
+        setNotas(consulta.notas || '')
+      } else {
+        setEspecialidade(defaultEspecialidade || 'Fisioterapia')
+        // Default to today
+        const now = new Date()
+        const yyyy = now.getFullYear()
+        const mm = String(now.getMonth() + 1).padStart(2, '0')
+        const dd = String(now.getDate()).padStart(2, '0')
+        setData(`${yyyy}-${mm}-${dd}`)
+        setHora('09:00')
+        setDuracao('45')
+        setNotas('')
       }
-
-      // Default to today
-      const now = new Date()
-      const yyyy = now.getFullYear()
-      const mm = String(now.getMonth() + 1).padStart(2, '0')
-      const dd = String(now.getDate()).padStart(2, '0')
-      setData(`${yyyy}-${mm}-${dd}`)
     }
-  }, [open, defaultPacienteId, defaultEspecialidade])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultPacienteId, defaultEspecialidade, consulta])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -103,52 +129,95 @@ export function NovaConsultaModal({
     try {
       setSubmitting(true)
       const dataHoraIso = new Date(`${data}T${hora}:00`).toISOString()
-
-      const created = await createConsulta({
-        paciente_id: pacienteId,
-        especialidade,
-        data_hora: dataHoraIso,
-        duracao_min: parseInt(duracao, 10),
-        status: 'Agendada',
-        notas,
-      })
+      const duracaoMin = parseInt(duracao, 10)
 
       const paciente = pacientes.find((p) => p.id === pacienteId)
       const tituloConsulta = paciente?.nome
         ? `${paciente.nome} · ${especialidade}`
         : `Consulta de ${especialidade}`
 
-      // Espelho no Google Agenda do usuário logado. NUNCA bloqueia o fluxo:
-      // sem conta conectada é silencioso; falha vira apenas um aviso discreto.
-      const espelho = await espelharConsultaNoGoogle({
-        titulo: tituloConsulta,
-        descricao: notas || undefined,
-        inicio: new Date(dataHoraIso),
-        fim: new Date(new Date(dataHoraIso).getTime() + parseInt(duracao, 10) * 60000),
-      })
+      let salva: ConsultaRecord
 
-      // Add timeline event
-      await createTimelineEvent({
-        paciente_id: pacienteId,
-        tipo: 'Consulta',
-        especialidade,
-        titulo: `Consulta Agendada: ${especialidade}`,
-        conteudo: `Agendada para ${data} às ${hora} (${duracao} min). ${notas ? `Obs: ${notas}` : ''}`,
-        data_evento: dataHoraIso,
-      }).catch(() => {})
+      if (consulta) {
+        // EDIÇÃO: atualiza a consulta e reespelha no Google quando já houver vínculo.
+        salva = await updateConsulta(consulta.id, {
+          paciente_id: pacienteId,
+          especialidade,
+          data_hora: dataHoraIso,
+          duracao_min: duracaoMin,
+          notas,
+        })
 
-      toast({
-        title: 'Consulta agendada!',
-        description:
-          espelho.ok === true
-            ? 'A consulta foi cadastrada e copiada para o seu Google Agenda.'
-            : 'A consulta foi cadastrada com sucesso na agenda.',
-      })
-      if (espelho.erro) {
+        if (consulta.google_event_uid) {
+          const espelho = await espelharEdicaoConsultaNoGoogle(consulta.google_event_uid, {
+            titulo: tituloConsulta,
+            descricao: notas || undefined,
+            inicio: new Date(dataHoraIso),
+            fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
+          })
+          if (espelho.erro) {
+            toast({
+              title: 'Consulta salva, mas o Google Agenda não foi atualizado',
+              description: `${espelho.erro} A consulta já está atualizada aqui no sistema; você pode tentar editar de novo mais tarde.`,
+              variant: 'destructive',
+            })
+          }
+        }
+
         toast({
-          title: 'Não foi possível copiar para o Google Agenda',
-          description: espelho.erro,
-          variant: 'destructive',
+          title: 'Consulta atualizada!',
+          description: 'As alterações foram salvas na agenda.',
+        })
+      } else {
+        // CRIAÇÃO: grava a consulta e DEPOIS tenta criar o evento no Google.
+        // Falha na escrita ao Google NUNCA impede o salvamento interno: a
+        // consulta já está salva quando o espelho é tentado; o aviso traz a
+        // causa e a opção de tentar de novo (editando a consulta).
+        salva = await createConsulta({
+          paciente_id: pacienteId,
+          especialidade,
+          data_hora: dataHoraIso,
+          duracao_min: duracaoMin,
+          status: 'Agendada',
+          notas,
+        })
+
+        const espelho = await espelharConsultaNoGoogle({
+          titulo: tituloConsulta,
+          descricao: notas || undefined,
+          inicio: new Date(dataHoraIso),
+          fim: new Date(new Date(dataHoraIso).getTime() + duracaoMin * 60000),
+        })
+
+        if (espelho.ok && espelho.google_event_id) {
+          // Vincula a consulta ao evento do Google (idempotência de edições).
+          await updateConsulta(salva.id, { google_event_uid: espelho.google_event_id }).catch(
+            () => {},
+          )
+        } else if (espelho.erro) {
+          toast({
+            title: 'Consulta salva, mas não foi possível copiar para o Google Agenda',
+            description: `${espelho.erro} A consulta já está salva aqui no sistema — edite-a na agenda para tentar copiar novamente.`,
+            variant: 'destructive',
+          })
+        }
+
+        // Add timeline event
+        await createTimelineEvent({
+          paciente_id: pacienteId,
+          tipo: 'Consulta',
+          especialidade,
+          titulo: `Consulta Agendada: ${especialidade}`,
+          conteudo: `Agendada para ${data} às ${hora} (${duracao} min). ${notas ? `Obs: ${notas}` : ''}`,
+          data_evento: dataHoraIso,
+        }).catch(() => {})
+
+        toast({
+          title: 'Consulta agendada!',
+          description:
+            espelho.ok === true
+              ? 'A consulta foi cadastrada e copiada para o seu Google Agenda.'
+              : 'A consulta foi cadastrada com sucesso na agenda.',
         })
       }
 
@@ -156,7 +225,7 @@ export function NovaConsultaModal({
       if (onSuccess) onSuccess()
     } catch (err: any) {
       toast({
-        title: 'Erro ao agendar consulta',
+        title: 'Erro ao salvar consulta',
         description: err?.message || 'Verifique os dados e tente novamente.',
         variant: 'destructive',
       })
@@ -173,7 +242,7 @@ export function NovaConsultaModal({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF4EA] text-[#8C6527] border border-[#E3C89A]/50">
               <Calendar className="h-5 w-5" />
             </span>
-            Nova Consulta
+            {modoEdicao ? 'Editar Consulta' : 'Nova Consulta'}
           </DialogTitle>
         </DialogHeader>
 
@@ -292,8 +361,11 @@ export function NovaConsultaModal({
             >
               {submitting ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Agendando...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {modoEdicao ? 'Salvando...' : 'Agendando...'}
                 </>
+              ) : modoEdicao ? (
+                'Salvar Alterações'
               ) : (
                 'Confirmar Agendamento'
               )}

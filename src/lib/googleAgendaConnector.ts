@@ -152,6 +152,8 @@ export async function criarEventoGoogle(evento: {
 /** Resultado do espelhamento de uma consulta do app no Google Agenda. */
 export interface ResultadoEspelhamento {
   ok: boolean
+  /** Id do evento criado/atualizado no Google (para vincular à consulta). */
+  google_event_id?: string
   /** Sem conta conectada: silencioso, não é um erro para o usuário. */
   semConexao?: boolean
   erro?: string
@@ -161,20 +163,53 @@ export interface ResultadoEspelhamento {
  * Cria o compromisso correspondente a uma consulta agendada no app na agenda
  * Google do usuário logado. Nunca lança: quem chama decide como avisar.
  */
-export async function espelharConsultaNoGoogle(dados: {
+export interface DadosEventoConsulta {
   titulo: string
   descricao?: string
   inicio: Date
   fim: Date
-}): Promise<ResultadoEspelhamento> {
+}
+
+export async function espelharConsultaNoGoogle(
+  dados: DadosEventoConsulta,
+): Promise<ResultadoEspelhamento> {
   try {
     if (!(await estaConectado())) return { ok: false, semConexao: true }
-    await criarEventoGoogle(dados)
-    return { ok: true }
+    const id = await criarEventoGoogle(dados)
+    return { ok: true, google_event_id: id }
   } catch (e: unknown) {
     return {
       ok: false,
       erro: e instanceof Error ? e.message : 'Falha ao criar o compromisso no Google Agenda.',
+    }
+  }
+}
+
+/**
+ * Atualiza o compromisso espelhado de uma consulta que já tem vínculo
+ * (google_event_uid) — título, descrição, horário e duração. Nunca lança.
+ */
+export async function espelharEdicaoConsultaNoGoogle(
+  eventId: string,
+  dados: DadosEventoConsulta,
+): Promise<ResultadoEspelhamento> {
+  try {
+    if (!(await estaConectado())) return { ok: false, semConexao: true }
+    const res = await execute('GOOGLECALENDAR_UPDATE_EVENT', {
+      event_id: eventId,
+      calendar_id: 'primary',
+      summary: dados.titulo,
+      description: dados.descricao,
+      start_datetime: dados.inicio.toISOString(),
+      end_datetime: dados.fim.toISOString(),
+      send_updates: 'none',
+    })
+    if (!res.successful) throw new Error(mensagemAmigavel(res.error))
+    return { ok: true, google_event_id: eventId }
+  } catch (e: unknown) {
+    return {
+      ok: false,
+      erro: e instanceof Error ? e.message : 'Falha ao atualizar o compromisso no Google Agenda.',
     }
   }
 }

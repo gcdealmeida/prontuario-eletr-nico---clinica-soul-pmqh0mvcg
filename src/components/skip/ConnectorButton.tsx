@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+
 import {
   ConnectPopupBlockedError,
   connect,
@@ -14,13 +15,10 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
-  onConnected,
 }: {
   toolkit: string
   name: string
   className?: string
-  /** Dispara UMA vez, na transição para 'connected' (não em recarregamentos). */
-  onConnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,19 +63,6 @@ export function ConnectorButton({
       window.removeEventListener('focus', refresh)
     }
   }, [toolkit])
-
-  // Callback opcional onConnected: dispara UMA vez na transição para
-  // 'connected' — não em recarregamentos de tela nem no retorno de foco.
-  const statusAnteriorRef = useRef<ConnectorStatus | null>(null)
-  useEffect(() => {
-    if (onConnected && status === 'connected' && statusAnteriorRef.current !== 'connected') {
-      onConnected()
-    }
-    statusAnteriorRef.current = status
-    // Executa também quando onConnected muda de identidade: atualiza a ref
-    // sem disparar duas vezes para a mesma conexão.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status])
 
   const onClick = async () => {
     setBusy(true)
