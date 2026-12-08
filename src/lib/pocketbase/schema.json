@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T10:06:19.031Z",
+  "generatedAt": "2026-12-08T20:11:39.791Z",
   "collections": [
     {
       "name": "users",
@@ -37,12 +37,6 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
-        },
-        {
-          "name": "calendar_token",
-          "type": "text",
-          "required": false,
-          "system": false
         },
         {
           "name": "access_status",

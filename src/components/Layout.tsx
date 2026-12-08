@@ -3,7 +3,6 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import {
   Home,
   Users,
-  Calendar,
   FileText,
   BookOpen,
   Menu,
@@ -21,7 +20,6 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
 import { isGestorRole, isProfissionalRole } from '@/lib/roles'
-import { getConsultasHoje } from '@/services/consultas'
 import { NovaConsultaModal } from '@/components/NovaConsultaModal'
 import { TopbarBuscaPaciente } from '@/components/TopbarBuscaPaciente'
 import { ModalAcessoRapidoEvolucao } from '@/components/ModalAcessoRapidoEvolucao'
@@ -57,20 +55,10 @@ export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [novaConsultaOpen, setNovaConsultaOpen] = useState(false)
   const [modalEvolucaoOpen, setModalEvolucaoOpen] = useState(false)
-  const [consultasHojeCount, setConsultasHojeCount] = useState<number>(0)
   // Notificações in-app
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [unreadNotifsCount, setUnreadNotifsCount] = useState<number>(0)
   const [notifPopoverOpen, setNotifPopoverOpen] = useState<boolean>(false)
-
-  const fetchConsultasCount = async () => {
-    try {
-      const res = await getConsultasHoje()
-      setConsultasHojeCount(res.length)
-    } catch {
-      // ignore
-    }
-  }
 
   const fetchNotificationsData = async () => {
     try {
@@ -83,15 +71,10 @@ export default function Layout() {
   }
 
   useEffect(() => {
-    fetchConsultasCount()
     fetchNotificationsData()
   }, [])
 
-  // Realtime em consultas e notifications
-  useRealtime('consultas', () => {
-    fetchConsultasCount()
-  })
-
+  // Realtime em notifications
   useRealtime('notifications', () => {
     fetchNotificationsData()
   })
@@ -115,7 +98,6 @@ export default function Layout() {
       name: 'Prontuários',
       path: '/prontuarios',
       icon: FileText,
-      badge: consultasHojeCount > 0 ? consultasHojeCount : null,
     },
     {
       name: 'Programas de Exercícios',
@@ -239,14 +221,6 @@ export default function Layout() {
                     )}
                   />
                   {!collapsed && <span className="truncate">{item.name}</span>}
-                  {!collapsed && item.badge !== null && item.badge !== undefined && (
-                    <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-[#FAF4EA] text-[#5C4033]">
-                      {item.badge}
-                    </span>
-                  )}
-                  {collapsed && item.badge !== null && item.badge !== undefined && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#C9A46A] ring-2 ring-[#4A322A]" />
-                  )}
                 </NavLink>
               )
             })}
@@ -339,11 +313,6 @@ export default function Layout() {
                     >
                       <Icon className="h-5 w-5 shrink-0" />
                       <span>{item.name}</span>
-                      {item.badge !== null && item.badge !== undefined && (
-                        <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-[#FAF4EA] text-[#5C4033]">
-                          {item.badge}
-                        </span>
-                      )}
                     </NavLink>
                   )
                 })}
@@ -414,7 +383,7 @@ export default function Layout() {
                 <span>Evolução</span>
               </Button>
 
-              {/* Notificações in-app (Sino com popover e contagem de atualizações clínicas + consultas) */}
+              {/* Notificações in-app (Sino com popover de atualizações clínicas) */}
               <Popover open={notifPopoverOpen} onOpenChange={setNotifPopoverOpen}>
                 <PopoverTrigger asChild>
                   <button
@@ -422,17 +391,13 @@ export default function Layout() {
                     title={
                       unreadNotifsCount > 0
                         ? `${unreadNotifsCount} nova(s) atualização(ões) clínica(s)`
-                        : `${consultasHojeCount} consultas hoje`
+                        : 'Nenhuma atualização clínica nova'
                     }
                   >
                     <Bell className="h-5 w-5" />
                     {unreadNotifsCount > 0 ? (
                       <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow-sm animate-pulse">
                         {unreadNotifsCount > 9 ? '9+' : unreadNotifsCount}
-                      </span>
-                    ) : consultasHojeCount > 0 ? (
-                      <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#B87355] text-[10px] font-bold text-white shadow-sm">
-                        {consultasHojeCount}
                       </span>
                     ) : null}
                   </button>
@@ -468,22 +433,6 @@ export default function Layout() {
                   </div>
 
                   <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
-                    {/* Alerta de consultas hoje */}
-                    {consultasHojeCount > 0 && (
-                      <div className="p-3 bg-amber-50/60 flex items-start gap-3">
-                        <div className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
-                          <Calendar className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-amber-900">Consultas de Hoje</p>
-                          <p className="text-[11px] text-amber-700">
-                            Você tem {consultasHojeCount} consulta(s) programada(s) para hoje. Veja
-                            a lista completa no Painel.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
                     {notifications.length === 0 ? (
                       <div className="p-6 text-center text-xs text-gray-500 space-y-1">
                         <Bell className="h-6 w-6 text-gray-300 mx-auto" />
@@ -601,11 +550,6 @@ export default function Layout() {
             >
               <div className="relative">
                 <Icon className={cn('h-5 w-5', isActive && 'stroke-[2.5px] text-[#8C6527]')} />
-                {item.badge !== null && item.badge !== undefined && (
-                  <span className="absolute -top-1 -right-2 h-3.5 min-w-3.5 px-0.5 rounded-full bg-[#B87355] text-[9px] font-bold text-white flex items-center justify-center">
-                    {item.badge}
-                  </span>
-                )}
               </div>
               <span className="mt-1">{item.name}</span>
             </NavLink>
@@ -614,13 +558,7 @@ export default function Layout() {
       </div>
 
       {/* Modal Nova Consulta Global */}
-      <NovaConsultaModal
-        open={novaConsultaOpen}
-        onOpenChange={setNovaConsultaOpen}
-        onSuccess={() => {
-          fetchConsultasCount()
-        }}
-      />
+      <NovaConsultaModal open={novaConsultaOpen} onOpenChange={setNovaConsultaOpen} />
 
       {/* Modal Global de Acesso Rápido a Evolução */}
       <ModalAcessoRapidoEvolucao open={modalEvolucaoOpen} onOpenChange={setModalEvolucaoOpen} />

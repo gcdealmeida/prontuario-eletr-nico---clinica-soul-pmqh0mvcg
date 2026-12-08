@@ -137,7 +137,7 @@ export default function Login() {
             <LogoSOUL variant="full" size="md" theme="dark" className="overflow-visible" />
             <p className="mt-5 text-xs text-[#FAF4EA]/80 leading-relaxed max-w-[280px]">
               Gestão clínica integrada multi-especialidade. Avaliações completas, prontuários
-              eletrônicos e agenda inteligente em um só lugar.
+              eletrônicos e consultas em um só lugar.
             </p>
           </div>
 
@@ -156,7 +156,7 @@ export default function Login() {
                 <Calendar className="h-3.5 w-3.5" />
               </div>
               <div className="text-base font-bold text-white">Hoje</div>
-              <div className="text-[10px] text-[#E3C89A]">Agenda & Fila</div>
+              <div className="text-[10px] text-[#E3C89A]">Consultas & Fila</div>
             </div>
 
             <div className="bg-white/5 border border-[#C9A46A]/25 rounded-2xl p-3 backdrop-blur-sm">
