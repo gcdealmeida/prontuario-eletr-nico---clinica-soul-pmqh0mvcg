@@ -96,7 +96,7 @@ export function ModalAlertaReavaliacao({
       setSubmitting(true)
       const dataHoraIso = `${dataEscolhida}T${horario}:00.000Z`
 
-      // 1. Criar agendamento especial na agenda de consultas
+      // 1. Criar consulta especial de lembrete (as consultas persistem no banco)
       // Usamos notas com prefixo [ALERTA] para exibição destacada
       await createConsulta({
         paciente_id: pacienteId,
@@ -116,7 +116,7 @@ export function ModalAlertaReavaliacao({
           tipo: 'Nota',
           especialidade,
           titulo: `Alerta Programado: Reavaliar ${textoAlerta.slice(0, 40)}`,
-          conteudo: `Lembrete automático agendado para ${dataFormatada} às ${horario}: "${textoAlerta.trim()}". Lançado na Agenda Clínica.`,
+          conteudo: `Lembrete automático para ${dataFormatada} às ${horario}: "${textoAlerta.trim()}". Lançado como consulta de lembrete.`,
           data_evento: new Date().toISOString(),
         })
       } catch (errTimeline) {
@@ -128,7 +128,7 @@ export function ModalAlertaReavaliacao({
 
       toast({
         title: '🔔 Alerta criado com sucesso!',
-        description: `Alerta criado para ${dataFormatada} — aparecerá na Agenda.`,
+        description: `Alerta criado para ${dataFormatada} — aparecerá na lista de consultas do Painel.`,
       })
 
       onOpenChange(false)
@@ -158,12 +158,12 @@ export function ModalAlertaReavaliacao({
             </div>
             <div>
               <DialogTitle className="text-lg font-serif font-bold text-[#4A322A]">
-                Agendar Alerta de Reavaliação
+                Criar Alerta de Reavaliação
               </DialogTitle>
               <DialogDescription className="text-xs text-gray-500">
                 {pacienteNome
-                  ? `Criar lembrete automático na Agenda para ${pacienteNome}.`
-                  : 'Criar lembrete automático na Agenda Clínica.'}
+                  ? `Criar lembrete automático de reavaliação para ${pacienteNome}.`
+                  : 'Criar lembrete automático de reavaliação.'}
               </DialogDescription>
             </div>
           </div>
@@ -269,7 +269,7 @@ export function ModalAlertaReavaliacao({
 
               <div className="space-y-1">
                 <Label className="text-[11px] text-gray-500 font-medium flex items-center gap-1">
-                  <Clock className="h-3 w-3 text-gray-400" /> Horário na Agenda
+                  <Clock className="h-3 w-3 text-gray-400" /> Horário do Lembrete
                 </Label>
                 <Input
                   type="time"
@@ -286,7 +286,7 @@ export function ModalAlertaReavaliacao({
           <div className="p-3 rounded-2xl bg-[#FAF5EE] border border-[#E9E1D2] flex items-start gap-2.5 text-xs text-[#73574A]">
             <Sparkles className="h-4 w-4 text-[#8C6527] shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-[#4A322A]">Lançamento automático na Agenda:</p>
+              <p className="font-semibold text-[#4A322A]">Lançamento automático como consulta:</p>
               <p className="text-[11px] text-gray-600 mt-0.5 leading-relaxed">
                 Um compromisso especial marcado como{' '}
                 <strong>ALERTA: {dataFormatadaExibicao}</strong> será inserido para o paciente, sem
@@ -311,7 +311,7 @@ export function ModalAlertaReavaliacao({
             >
               {submitting ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Agendando Alerta...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Criando Alerta...
                 </>
               ) : (
                 <>

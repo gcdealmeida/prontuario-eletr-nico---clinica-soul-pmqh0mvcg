@@ -249,7 +249,7 @@ export default function AvaliacaoDetalhe() {
               size="sm"
               onClick={() => handleAbrirAlerta('Reavaliar goniometria e força')}
               className="bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:brightness-105 text-white font-bold rounded-xl h-9 px-3.5 text-xs flex items-center gap-1.5 shadow-md border border-amber-400/40 animate-pulse hover:animate-none"
-              title="Agendar lembrete/tarefa na Agenda Clínica (ex: daqui 30 dias)"
+              title="Criar lembrete/tarefa de reavaliação (ex: daqui 30 dias)"
             >
               <Bell className="h-4 w-4 fill-white/20" />
               <span>ALERTA</span>
