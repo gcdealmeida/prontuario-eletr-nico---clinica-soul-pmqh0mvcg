@@ -4,6 +4,9 @@
 // Avaliacao_Funcional_SOUL_Odair_Ziolli-84a07.docx
 // Baixa o arquivo público, converte com $documents.toMarkdown e grava o texto
 // bruto na coleção 'tmp_docx_extracao' para leitura via db_query.
+// Rota HTTP + cron a cada 10 min (idempotente: pula se já extraído).
+// Toda a lógica é INLINE em cada callback (JSVM executa callbacks em pool
+// separado — funções de top-level não são visíveis dentro deles).
 
 routerAdd(
   'GET',
@@ -36,7 +39,6 @@ routerAdd(
         return e.json(500, { ok: false, erro: 'download vazio' })
       }
 
-      // Cria arquivo temporário para o $documents ler
       const tempDir = $os.tempDir()
       const filePath = tempDir + '/odair_ziolli_avaliacao.docx'
       $os.writeFile(filePath, resp.raw)
@@ -60,7 +62,6 @@ routerAdd(
         return e.json(500, { ok: false, erro: 'markdown vazio' })
       }
 
-      // Grava o texto bruto em pedaços para caber no campo JSON
       const pedacoTamanho = 300000
       let parte = 0
       for (let i = 0; i < markdown.length; i += pedacoTamanho) {
@@ -84,3 +85,52 @@ routerAdd(
   },
   null,
 )
+
+cronAdd('tmp_docx_extracao_cron', '*/10 * * * *', () => {
+  const marcador = 'odair_ziolli_docx'
+  try {
+    const existentes = $app.findRecordsByFilter(
+      'tmp_docx_extracao',
+      "marcador = '" + marcador + "'",
+      '-created',
+      1,
+      0,
+    )
+    if (existentes.length > 0) return
+
+    const url =
+      'https://dagtlwojkqyivnjgveda.supabase.co/storage/v1/object/public/message-attachments/53b2f9ee-ee31-4630-a588-9a86ff3a6242/avaliacaofuncionalsoulodairziolli-84a07.docx'
+
+    const resp = $http.send({ url: url, method: 'GET' })
+    if (!resp || !resp.raw || resp.raw.length < 1000) {
+      console.log('[tmp-docx cron] download vazio')
+      return
+    }
+
+    const filePath = $os.tempDir() + '/odair_ziolli_avaliacao.docx'
+    $os.writeFile(filePath, resp.raw)
+
+    let markdown = ''
+    try {
+      const res = $documents.toMarkdown({ file: filePath })
+      markdown = (res && res.markdown) || ''
+    } catch (docErr) {
+      console.log('[tmp-docx cron] Erro toMarkdown: ' + docErr)
+      return
+    }
+
+    const pedacoTamanho = 300000
+    let parte = 0
+    for (let i = 0; i < markdown.length; i += pedacoTamanho) {
+      const rec = new Record('tmp_docx_extracao')
+      rec.set('marcador', marcador)
+      rec.set('parte', parte)
+      rec.set('conteudo', markdown.substring(i, i + pedacoTamanho))
+      $app.save(rec)
+      parte++
+    }
+    console.log('[tmp-docx cron] OK — ' + markdown.length + ' caracteres em ' + parte + ' parte(s)')
+  } catch (err) {
+    console.log('[tmp-docx cron] ERRO: ' + err)
+  }
+})
