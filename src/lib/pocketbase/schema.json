@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T20:26:14.753Z",
+  "generatedAt": "2026-12-17T15:47:14.597Z",
   "collections": [
     {
       "name": "users",
@@ -4009,6 +4009,52 @@
         {
           "name": "emitido",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "tmp_docx_extracao",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "marcador",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parte",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conteudo",
+          "type": "json",
           "required": false,
           "system": false
         },
