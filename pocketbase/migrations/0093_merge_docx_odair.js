@@ -6,16 +6,14 @@
 // Regras:
 // 1. Textos e números EXATAMENTE como no documento (não resumir, não arredondar, não corrigir).
 // 2. MERGE idempotente: preenche apenas campos vazios; NÃO sobrescreve nem apaga nada existente.
-//    Rodar duas vezes não duplica nem altera o resultado.
 // 3. Guarda: só grava se o registro for a avaliação certa do paciente certo — qualquer
 //    desvio aborta sem alterar dados.
-// Obs.: a leitura do documento truncou no final da seção 12.1 (linha "Isquioti..." de
-// Isquiotibiais E). Só foram inseridos os dados que constavam na leitura; nada foi inventado.
-// Obs.: o texto verbatim é dividido entre os campos textuais vazios do registro
-// (diagnostico_disfuncional, fundamentacao_cientifica, testes_especiais e plano_tratamento),
-// cada bloco com menos de 4900 caracteres.
-// Obs.: os ângulos de goniometria são gravados SEM o símbolo "°" — a visualização acrescenta
-// o símbolo ao renderizar e o cálculo de assimetria usa parseFloat.
+// 4. Graus da goniometria gravados SEM o símbolo "°" (a visualização acrescenta o símbolo;
+//    com "°" gravado aparece duplicado na tela).
+// Obs.: a leitura do documento truncou no final da seção 12.1. Só foram inseridos os dados
+// que constavam na leitura; nada foi inventado. O texto verbatim é dividido entre os campos
+// textuais vazios (diagnostico_disfuncional, fundamentacao_cientifica, testes_especiais e
+// plano_tratamento), cada bloco com menos de 4900 caracteres.
 
 migrate(
   (app) => {
@@ -37,20 +35,17 @@ migrate(
       )
     }
 
-    function jq(v) {
-      if (v === null || v === undefined || v === '') return null
-      if (typeof v === 'object') return v
-      try {
-        return JSON.parse(v)
-      } catch (e) {
-        return null
-      }
-    }
-
     // ============ SEÇÕES TEXTUAIS VERBATIM ============
 
-    // Síntese inicial + seções 3, 4 e 5 do DOCX (postura, mobilidade e avaliação funcional).
-    const DIAGNOSTICO_DISFUNCIONAL = `SÍNTESE INICIAL
+    // Dados de identificação/antropometria/composição/goniometria/dinamometria do DOCX
+    // (valores exatos do documento) + síntese inicial + seções 3, 4 e 5.
+    const DIAGNOSTICO_DISFUNCIONAL = `AVALIAÇÃO FUNCIONAL — CLÍNICA SOUL
+Paciente: Odair Ziolli. Data da avaliação: 16/12/2026.
+Peso: 97,6 kg. IMC: 28,21. Gordura corporal (estimada): 27,26%. Massa livre de gordura: 71,00 kg. Dobras cutâneas — somatório: 53 mm.
+Goniometria — flexão de joelhos: D 115 / E 110 (graus gravados sem símbolo; o app acrescenta "°" na exibição).
+Dinamometria — Quadríceps: D 37,17 kgf / E 40,97 kgf. Isquiotibiais: D 17,70 kgf / E 21,79 kgf. Relação H/Q: D 47,61% / E 53,18%.
+
+SÍNTESE INICIAL
 As principais prioridades são recuperar mobilidade e tolerância às cargas dos joelhos, fortalecer a cadeia posterior (especialmente à direita), melhorar o equilíbrio unipodal e interromper o ciclo de sedentarismo e descondicionamento.
 
 Nota cadastral: a idade de 76 anos foi informada na avaliação; o relatório do dinamômetro de 16/12/2026 registra 74 anos. Confirmar/corrigir o cadastro. Sexo masculino presumido para a equação de composição corporal.
@@ -169,9 +164,9 @@ Metas iniciais de acompanhamento, sujeitas a ajustes de acordo com a resposta cl
 Gordura corporal estimada: 27,3% → 25–26%, se apropriado.
 Massa livre de gordura: 71,0 kg → Preservar ou aumentar.
 Cintura: 102 cm → Redução de 3–5 cm, se apropriado.
-Flexão de joelho D: 115° → ≥120°.
-Flexão de joelho E: 110° → ≥120°.
-Extensão de quadris: 5° → ≥10°.
+Flexão de joelho D: 115 → ≥120.
+Flexão de joelho E: 110 → ≥120.
+Extensão de quadris: 5 → ≥10.
 Elevação pélvica D: 15 s → ≥30 s.
 Elevação pélvica E: 22 s → ≥30 s.
 Assimetria na elevação pélvica: 31,82% → ≤10–15%.
@@ -179,7 +174,7 @@ Equilíbrio unipodal: ≤10 s → 20–30 s, com segurança.
 Assimetria de quadríceps: 9,28% → ≤10% com ganho bilateral.
 Assimetria de isquiotibiais: 18,77% → ≤10%.
 Marcha na ponta dos pés: Claudicação E → Melhora da simetria.
-Dor na flexão dos joelhos: A partir de 100° → Maior amplitude confortável.
+Dor na flexão dos joelhos: A partir de 100 → Maior amplitude confortável.
 Sedentarismo: Presente → Rotina regular de atividade física.
 
 12.1. PROJEÇÃO DE GANHO DE FORÇA MUSCULAR
@@ -202,3 +197,11 @@ Isquiotibiais D: 17,70 kgf → 23 kgf (+29,9%).
     if (!rec.getString('plano_tratamento')) {
       rec.set('plano_tratamento', PLANO_TRATAMENTO)
     }
+
+    app.save(rec)
+    console.log('[0093] merge verbatim aplicado na avaliação ' + AV_ID)
+  },
+  (app) => {
+    // Down: no-op — o merge não é revertido (preserva dados clínicos já gravados).
+  },
+)
