@@ -11,6 +11,11 @@
 //    desvio aborta sem alterar dados.
 // Obs.: a leitura do documento truncou no final da seção 12.1 (linha "Isquioti..." de
 // Isquiotibiais E). Só foram inseridos os dados que constavam na leitura; nada foi inventado.
+// Obs.: o texto verbatim é dividido entre os campos textuais vazios do registro
+// (diagnostico_disfuncional, fundamentacao_cientifica, testes_especiais e plano_tratamento),
+// cada bloco com menos de 4900 caracteres.
+// Obs.: os ângulos de goniometria são gravados SEM o símbolo "°" — a visualização acrescenta
+// o símbolo ao renderizar e o cálculo de assimetria usa parseFloat.
 
 migrate(
   (app) => {
@@ -44,6 +49,7 @@ migrate(
 
     // ============ SEÇÕES TEXTUAIS VERBATIM ============
 
+    // Síntese inicial + seções 3, 4 e 5 do DOCX (postura, mobilidade e avaliação funcional).
     const DIAGNOSTICO_DISFUNCIONAL = `SÍNTESE INICIAL
 As principais prioridades são recuperar mobilidade e tolerância às cargas dos joelhos, fortalecer a cadeia posterior (especialmente à direita), melhorar o equilíbrio unipodal e interromper o ciclo de sedentarismo e descondicionamento.
 
@@ -80,9 +86,10 @@ A extensão reduzida dos quadris e o encurtamento dos flexores podem comprometer
 O teste envolve glúteos, isquiotibiais e estabilizadores do tronco; o desempenho não isola a força de um músculo. A assimetria concorda com a menor força de flexão do joelho direito identificada na dinamometria.
 5.2. Overhead Squat – agachamento com braços elevados: Não consegue realizar movimento além de aproximadamente 100° de flexão dos joelhos. Foram observadas limitações nos tornozelos, joelhos, coluna e membros superiores, mostrando redução da mobilidade dinâmica global.
 O resultado evidencia comprometimento da integração entre mobilidade, estabilidade e controle neuromuscular. A dificuldade não é atribuível apenas aos joelhos: o agachamento depende da coordenação de tornozelos, quadris, coluna torácica e cintura escapular. Recomenda-se intervenção global, com mobilidade e fortalecimento.
-5.3. Teste dedos–chão: Resultado: encurtamento da cadeia posterior. Sugere menor mobilidade global durante flexão anterior do tronco, envolvendo potencialmente isquiotibiais, quadris e coluna. A distância dedos–chão não foi registrada e deverá ser quantificada nas reavaliações.
+5.3. Teste dedos–chão: Resultado: encurtamento da cadeia posterior. Sugere menor mobilidade global durante flexão anterior do tronco, envolvendo potencialmente isquiotibiais, quadris e coluna. A distância dedos–chão não foi registrada e deverá ser quantificada nas reavaliações.`
 
-6. EQUILÍBRIO E CONTROLE POSTURAL
+    // Seção 6 do DOCX (equilíbrio e controle postural).
+    const FUNDAMENTACAO_CIENTIFICA = `6. EQUILÍBRIO E CONTROLE POSTURAL
 Apoio bipodal, olhos abertos — 60 s, sem dificuldade — Preservado nas condições avaliadas.
 Apoio bipodal, olhos vendados — 60 s, leve oscilação, sem queda — Mantido com maior oscilação.
 Apoio unipodal — Não ultrapassa 10 s — Capacidade reduzida.
@@ -100,9 +107,10 @@ Observada claudicação à esquerda, discreta queda do calcanhar e dor em linha 
 6.3. Marcha nos calcanhares:
 Realizada sem dificuldades aparentes, demonstrando dorsiflexão ativa funcional preservada nas condições do teste. O achado não exclui limitações de dorsiflexão em carga durante o agachamento.
 
-Atenção clínica: O déficit de apoio unipodal e a claudicação na ponta dos pés justificam avaliação adicional de equilíbrio dinâmico, marcha e força dos flexores plantares, com apoio seguro durante os testes.
+Atenção clínica: O déficit de apoio unipodal e a claudicação na ponta dos pés justificam avaliação adicional de equilíbrio dinâmico, marcha e força dos flexores plantares, com apoio seguro durante os testes.`
 
-8. DISCUSSÃO CLÍNICA INTEGRADA
+    // Seções 8, 9 e 10 do DOCX (discussão clínica, mapa de prioridades e prognóstico).
+    const TESTES_ESPECIAIS = `8. DISCUSSÃO CLÍNICA INTEGRADA
 8.1. Sedentarismo e envelhecimento: O envelhecimento fisiológico associa-se a redução da força, potência muscular, capacidade aeróbica, mobilidade e eficiência neuromuscular. O sedentarismo pode acelerar o descondicionamento e aumentar a probabilidade de limitações funcionais e dependência.
 Componentes observados: Mobilidade articular / dinâmica — Reduzida globalmente; Resistência muscular — Comprometimento funcional e assimetria; Força muscular — Assimetria predominante à direita; Equilíbrio unipodal — Reduzido; Controle lombopélvico — Alterações funcionais; Composição corporal — Sobrepeso e adiposidade central estimada; Função dos joelhos — Dor bilateral e restrição de movimento; Capacidade cardiorrespiratória — Não mensurada.
 A coexistência dos achados sugere redução da reserva funcional, ou seja, menor capacidade disponível para demandas cotidianas e respostas a situações inesperadas, como tropeços, quedas, doença ou períodos de imobilização.
@@ -138,6 +146,7 @@ Autonomia — Dificuldade crescente em atividades de vida diária.
 Qualidade de vida — Redução de participação social e lazer.
 Esses desfechos são riscos potenciais, não previsões inevitáveis. Intervenções adequadas podem modificar a trajetória funcional e preservar autonomia.`
 
+    // Seções 11 e 12 do DOCX (proposta de intervenção, metas e projeção de força).
     const PLANO_TRATAMENTO = `11. PROPOSTA DE INTERVENÇÃO – SOUL LONGEVITY & REHAB
 Programa integrado de reabilitação e condicionamento físico, com duração inicial de seis meses, visando recuperação funcional, redução da dor, mobilidade, equilíbrio e prevenção da perda de autonomia.
 Duração inicial: 6 meses. Frequência: 3× por semana. Atendimentos: 45–60 min. Reavaliação: A cada 6–8 semanas.
@@ -184,256 +193,12 @@ Isquiotibiais D: 17,70 kgf → 23 kgf (+29,9%).
     if (!rec.getString('diagnostico_disfuncional')) {
       rec.set('diagnostico_disfuncional', DIAGNOSTICO_DISFUNCIONAL)
     }
+    if (!rec.getString('fundamentacao_cientifica')) {
+      rec.set('fundamentacao_cientifica', FUNDAMENTACAO_CIENTIFICA)
+    }
+    if (!rec.getString('testes_especiais')) {
+      rec.set('testes_especiais', TESTES_ESPECIAIS)
+    }
     if (!rec.getString('plano_tratamento')) {
       rec.set('plano_tratamento', PLANO_TRATAMENTO)
     }
-
-    // ============ 2) DINAMOMETRIA (seção 7, verbatim) ============
-    const DINAMOMETRO = [
-      {
-        movimento: 'Quadríceps (extensores do joelho) — força absoluta',
-        direito_kgf: '37,17 kgf',
-        esquerdo_kgf: '40,97 kgf',
-        assimetria_pct: '9,28% (leve)',
-        observacao:
-          'Quadríceps / peso corporal: 38,08% D / 41,98% E. Índice de simetria: quadríceps 90,72% (referência: esquerdo).',
-      },
-      {
-        movimento: 'Isquiotibiais (flexores do joelho) — força absoluta',
-        direito_kgf: '17,70 kgf',
-        esquerdo_kgf: '21,79 kgf',
-        assimetria_pct: '18,77% (alta)',
-        observacao:
-          'Isquiotibiais / peso corporal: 18,14% D / 22,33% E. Índice de simetria: isquiotibiais 81,23% (referência: esquerdo).',
-      },
-      {
-        movimento: 'Relação isquiotibiais/quadríceps (H/Q) — flexão/extensão',
-        direito_kgf: '47,61%',
-        esquerdo_kgf: '53,18%',
-        assimetria_pct: '5,57 pontos percentuais',
-        observacao:
-          'O joelho direito apresenta menor participação relativa dos flexores em relação aos extensores. Os isquiotibiais participam da estabilidade dinâmica dos joelhos, desaceleração, marcha e extensão do quadril. A relação H/Q não é isoladamente diagnóstica de instabilidade.',
-      },
-      {
-        movimento: '1RM estimada — Quadríceps',
-        direito_kgf: '29,8 kg',
-        esquerdo_kgf: '32,8 kg',
-        observacao:
-          'Estimativas de carga fornecidas pelo equipamento (relatório Medeor Medtech, p. 3). As cargas não devem ser utilizadas diretamente como prescrição inicial. A estimativa de 1RM fornecida pelo software não equivale a teste dinâmico de 1RM validado.',
-      },
-      {
-        movimento: '1RM estimada — Isquiotibiais',
-        direito_kgf: '14,6 kg',
-        esquerdo_kgf: '17,8 kg',
-        observacao:
-          'Considerar idade, sedentarismo, dor, amplitude, tolerância e técnica para ajustar as cargas de forma individual.',
-      },
-      { movimento: 'Resistência — Quadríceps', direito_kgf: '11,93 kg', esquerdo_kgf: '13,12 kg' },
-      { movimento: 'Resistência — Isquiotibiais', direito_kgf: '5,83 kg', esquerdo_kgf: '7,11 kg' },
-      {
-        movimento: 'Hipertrofia — Quadríceps',
-        direito_kgf: '17,89–23,86 kg',
-        esquerdo_kgf: '19,67–26,23 kg',
-      },
-      {
-        movimento: 'Hipertrofia — Isquiotibiais',
-        direito_kgf: '8,74–11,66 kg',
-        esquerdo_kgf: '10,66–14,22 kg',
-      },
-      {
-        movimento: 'Força — Quadríceps',
-        direito_kgf: '23,86–26,84 kg',
-        esquerdo_kgf: '26,23–29,51 kg',
-      },
-      {
-        movimento: 'Força — Isquiotibiais',
-        direito_kgf: '11,66–13,11 kg',
-        esquerdo_kgf: '14,22–16,00 kg',
-      },
-      {
-        movimento: 'Potência — Quadríceps',
-        direito_kgf: '13,42–17,89 kg',
-        esquerdo_kgf: '14,76–19,67 kg',
-      },
-      {
-        movimento: 'Potência — Isquiotibiais',
-        direito_kgf: '6,56–8,74 kg',
-        esquerdo_kgf: '8,00–10,66 kg',
-      },
-      { movimento: 'Velocidade — Quadríceps', direito_kgf: '8,95 kg', esquerdo_kgf: '9,84 kg' },
-      { movimento: 'Velocidade — Isquiotibiais', direito_kgf: '4,37 kg', esquerdo_kgf: '5,33 kg' },
-    ]
-    const HEADER_DINAMO =
-      'Fonte: Relatório de Avaliação Dinamometria, 16/12/2026, Medeor Medtech, páginas 1–3. Articulação avaliada: joelho; grupos: quadríceps e isquiotibiais; contração isométrica; duração/intervalo: 5 segundos / 30 segundos; total de testes: 4; membro dominante inferior: esquerdo. A força relativa foi calculada dividindo a força (kgf) pela massa corporal (97,6 kg). A assimetria foi calculada por (maior − menor) / maior × 100. Os limiares usados pelo software são 0–10% (leve), 10–15% (moderada) e ≥15% (alta). O software registra torque de 0 Nm, apesar da força mensurada; por isso, esse torque não foi utilizado na análise. O significado absoluto dos valores de força depende da posição, fixação, braço de alavanca e referências normativas compatíveis. Não é possível classificar a força global como abaixo da norma etária apenas com esses dados.'
-
-    const din = jq(rec.get('dinamometro_leituras'))
-    if (!din || !din.length) {
-      const comCabecalho = DINAMOMETRO.map((l, i) =>
-        i === 0 ? Object.assign({ observacao: HEADER_DINAMO }, l) : l,
-      )
-      rec.set('dinamometro_leituras', JSON.stringify(comCabecalho))
-    }
-
-    // ============ 3) GONIOMETRIA (seção 4.1, verbatim) ============
-    const GONIO = {
-      goniometria_ativo: true,
-      goniometria_avaliacoes: [
-        {
-          id: 'docx_gonio_joelho_flexao',
-          data: '2026-12-16',
-          segmento: 'Joelho',
-          movimento: 'Flexão',
-          direito_graus: '115°',
-          esquerdo_graus: '110°',
-          observacoes:
-            'Referência aproximada: 135–140°. Dor na flexão passiva dos joelhos a partir de 100°, bilateralmente. Redução da flexão de joelhos, mais acentuada à esquerda. Diferença em relação à referência adotada: flexão do joelho direito 14,8%; flexão do joelho esquerdo 18,5%.',
-        },
-        {
-          id: 'docx_gonio_joelho_extensao',
-          data: '2026-12-16',
-          segmento: 'Joelho',
-          movimento: 'Extensão',
-          direito_graus: '1–2°',
-          esquerdo_graus: '1–2°',
-          observacoes:
-            'Referência: 0°. Os valores de extensão dos joelhos foram interpretados provisoriamente como déficit de 1–2° para atingir a posição neutra. Confirmar se representam déficit ou hiperextensão.',
-        },
-        {
-          id: 'docx_gonio_quadril_extensao',
-          data: '2026-12-16',
-          segmento: 'Quadril',
-          movimento: 'Extensão',
-          direito_graus: '5°',
-          esquerdo_graus: '5°',
-          observacoes:
-            'Referência aproximada: 10–20°. Limitação bilateral da extensão dos quadris; encurtamento bilateral dos flexores de quadril. Diferença em relação à referência adotada: 75,0% D / 75,0% E.',
-        },
-      ],
-    }
-
-    const sc = jq(rec.get('secoes_complementares'))
-    if (
-      !sc || typeof sc !== 'object' || Array.isArray(sc) === true
-        ? false
-        : Object.keys(sc).length === 0 || !sc
-    ) {
-      rec.set('secoes_complementares', JSON.stringify(GONIO))
-    } else {
-      // merge por chave, sem sobrescrever nada existente
-      const scMerged = Object.assign({}, sc)
-      if (scMerged.goniometria_ativo === undefined)
-        scMerged.goniometria_ativo = GONIO.goniometria_ativo
-      if (!scMerged.goniometria_avaliacoes || !scMerged.goniometria_avaliacoes.length) {
-        scMerged.goniometria_avaliacoes = GONIO.goniometria_avaliacoes
-      }
-      rec.set('secoes_complementares', JSON.stringify(scMerged))
-    }
-
-    // ============ 4) PLANO SEMANAL (seção 11.2, verbatim) ============
-    const PLANO_SEMANAL = [
-      {
-        semana: '01 | 1–4',
-        foco: 'Adaptação e recuperação',
-        condutas:
-          'Controle da dor; mobilidade; ativação muscular; isometria; estabilização lombopélvica; equilíbrio assistido e adaptação aeróbica.',
-      },
-      {
-        semana: '02 | 5–8',
-        foco: 'Resistência muscular',
-        condutas:
-          'Progressão dos exercícios resistidos, fortalecimento unilateral, mobilidade ativa, equilíbrio dinâmico e progressão aeróbica.',
-      },
-      {
-        semana: '03 | 9–16',
-        foco: 'Força e hipertrofia',
-        condutas:
-          'Progressão de cargas, redução de assimetrias, fortalecimento global e atividades funcionais.',
-      },
-      {
-        semana: '04 | 17–24',
-        foco: 'Consolidação e longevidade',
-        condutas:
-          'Potência conforme tolerância, equilíbrio avançado, resistência cardiorrespiratória e manutenção dos ganhos.',
-      },
-    ]
-    const ps = jq(rec.get('plano_semanal_detalhado'))
-    if (!ps || !ps.length) {
-      rec.set('plano_semanal_detalhado', JSON.stringify(PLANO_SEMANAL))
-    }
-
-    // ============ 5) ANTROPOMETRIA (seções 2.1–2.3, verbatim, merge por chave) ============
-    const antroRaw = jq(rec.get('antropometria'))
-    const antro =
-      antroRaw && typeof antroRaw === 'object' && !Array.isArray(antroRaw) ? antroRaw : {}
-    const antroMerged = Object.assign({}, antro)
-
-    if (!antroMerged.ativo) antroMerged.ativo = true
-    if (!antroMerged.metodo) antroMerged.metodo = 'pollock'
-    if (!antroMerged.protocolo) antroMerged.protocolo = '7'
-    if (!antroMerged.sexo) antroMerged.sexo = 'masculino'
-    if (!antroMerged.idade) antroMerged.idade = '76'
-    if (!antroMerged.peso_kg) antroMerged.peso_kg = '97,6'
-    if (!antroMerged.altura_cm) antroMerged.altura_cm = '186'
-
-    // Dobras cutâneas (mm) — Durnin & Womersley: bicipital 15, tricipital 9, subescapular 13,
-    // supra-ilíaca 16 (somatório de 53 mm); complementares: peitoral 16, axilar média 19,
-    // abdominal 16 (inválida — excluída dos cálculos), coxa direita 13, panturrilha direita 11.
-    const dobrasDoc = {
-      peitoral: '16',
-      axilar_media: '19',
-      tricipital: '9',
-      subescapular: '13',
-      abdominal: '16',
-      suprailiaca: '16',
-      coxa: '13',
-    }
-    const dobrasAtuais =
-      antroMerged.dobras && typeof antroMerged.dobras === 'object' ? antroMerged.dobras : {}
-    const dobrasMerged = Object.assign({}, dobrasAtuais)
-    Object.keys(dobrasDoc).forEach(function (k) {
-      if (!dobrasMerged[k]) dobrasMerged[k] = dobrasDoc[k]
-    })
-    antroMerged.dobras = dobrasMerged
-
-    // Circunferências (cm) — seção 2.1 (sítios com campo na estrutura)
-    const circDoc = {
-      cintura: '102,0',
-      quadril: '107,0',
-      braco: '29,0',
-      coxa: '50,3',
-      panturrilha: '39,0',
-    }
-    const circAtuais =
-      antroMerged.circunferencias && typeof antroMerged.circunferencias === 'object'
-        ? antroMerged.circunferencias
-        : {}
-    const circMerged = Object.assign({}, circAtuais)
-    Object.keys(circDoc).forEach(function (k) {
-      if (!circMerged[k]) circMerged[k] = circDoc[k]
-    })
-    antroMerged.circunferencias = circMerged
-
-    // Composição corporal estimada (seção 2.3) + observações — mantida verbatim na
-    // bioimpedancia.observacao (estrutura não tem campo de texto próprio para Durnin & Womersley)
-    const BIO_OBS =
-      'Composição corporal estimada — Durnin & Womersley (homens acima de 50 anos; dobras bicipital, tricipital, subescapular e supra-ilíaca; somatório de 53 mm; dobra abdominal inválida, medida fora do ponto anatômico adequado por projeção e distensão abdominal, excluída dos cálculos). Densidade corporal = 1,1715 − 0,0779 × log₁₀(53) = 1,03718 g/cm³. Conversão de Siri: %G = 495 / densidade corporal − 450. Percentual de gordura / massa livre de gordura: 27,26% / 72,74%. Massa gorda / massa livre de gordura: 26,60 kg / 71,00 kg. Relação cintura/quadril: 0,95. Relação cintura/altura: 0,55. Índice de massa livre de gordura (FFMI): 20,52 kg/m². Circunferência muscular corrigida do braço: 26,17 cm. Circunferência média das panturrilhas: 38,75 cm. Assimetria de circunferência das coxas: 3,64%. Assimetria das panturrilhas: 1,28%. IMC: 28,21 kg/m² – sobrepeso pelo SISVAN (idosos). Altura / peso: 1,86 m / 97,6 kg. Circunferências completas: Tórax 108,5 cm; Cintura 102,0 cm; Abdômen 108,0 cm; Quadril 107,0 cm; Braço direito 29,0 cm; Braço esquerdo 29,0 cm; Coxa direita 50,3 cm; Coxa esquerda 52,2 cm; Panturrilha direita 39,0 cm; Panturrilha esquerda 38,5 cm. Comparação metodológica: Percentual estimado de gordura corporal. Sloan: equação para jovens; RFM: pode sofrer influência da distensão abdominal. O sobrepeso e o aumento da cintura e da relação cintura/quadril sinalizam risco cardiometabólico e maior demanda mecânica sobre os joelhos. A projeção abdominal e a anteriorização postural podem alterar a distribuição das cargas. Entretanto, distensão abdominal não equivale necessariamente a adiposidade visceral. As estimativas de massa livre de gordura e panturrilha não demonstram, isoladamente, massa muscular ou força preservadas. A equação original abrangeu pessoas de 16 a 72 anos; aos 76 anos existe extrapolação. A RFM e Durnin & Womersley têm valores próximos, mas isso não comprova exatidão. Confirmar quando indicado por DXA.'
-    const bioAtual =
-      antroMerged.bioimpedancia && typeof antroMerged.bioimpedancia === 'object'
-        ? antroMerged.bioimpedancia
-        : {}
-    const bioMerged = Object.assign({}, bioAtual)
-    if (!bioMerged.percentual_gordura) bioMerged.percentual_gordura = '27,26'
-    if (!bioMerged.massa_gorda_kg) bioMerged.massa_gorda_kg = '26,60'
-    if (!bioMerged.massa_magra_kg) bioMerged.massa_magra_kg = '71,00'
-    if (!bioMerged.imc) bioMerged.imc = '28,21'
-    if (!bioMerged.observacao) bioMerged.observacao = BIO_OBS
-    antroMerged.bioimpedancia = bioMerged
-
-    rec.set('antropometria', JSON.stringify(antroMerged))
-
-    app.save(rec)
-  },
-  (app) => {
-    // Down: no-op deliberado — preserva os dados do paciente (merge idempotente).
-  },
-)
